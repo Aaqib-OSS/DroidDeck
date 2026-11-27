@@ -1,4 +1,5 @@
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/config/theme_files_section.dart';
 import 'package:flutter/material.dart';
 
 /// Tema do app: preset, modo claro/escuro, cor de destaque e estilo dos botões.
@@ -9,6 +10,16 @@ class AppearanceSettingsPage extends StatelessWidget {
   ThemeController get _ctrl => ThemeController.instance;
 
   void _set(ThemeSettings next) => _ctrl.update(next);
+
+  Widget _card(ThemeSettings s, ThemePreset p, [VoidCallback? onDelete]) {
+    return _PresetCard(
+      preset: p,
+      selected: p.id == s.presetId,
+      // Trocar de tema volta destaque e estilo para os dele.
+      onTap: () => _set(s.withPreset(p)),
+      onDelete: onDelete,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,24 +140,9 @@ class AppearanceSettingsPage extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const _SectionTitle('Tema'),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final p in kThemePresets)
-                  _PresetCard(
-                    preset: p,
-                    selected: p.id == s.presetId,
-                    // Trocar de tema volta destaque e estilo para os dele.
-                    onTap: () => _set(
-                      s.copyWith(
-                        presetId: p.id,
-                        accent: () => null,
-                        tileStyle: () => null,
-                      ),
-                    ),
-                  ),
-              ],
+            ThemeFilesSection(
+              builtIn: [for (final p in kThemePresets) _card(s, p)],
+              cardBuilder: (p, onDelete) => _card(s, p, onDelete),
             ),
             const SizedBox(height: 24),
             const _SectionTitle('Cor de destaque'),
@@ -291,21 +287,29 @@ class _PresetCard extends StatelessWidget {
     required this.preset,
     required this.selected,
     required this.onTap,
+    this.onDelete,
   });
 
   final ThemePreset preset;
   final bool selected;
   final VoidCallback onTap;
 
+  /// Só nos temas instalados no PC.
+  final VoidCallback? onDelete;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     // Mini-amostra sempre no visual escuro do preset, com o estilo de botão dele.
     final sample = buildAppTheme(
-      ThemeSettings(presetId: preset.id),
+      const ThemeSettings().withPreset(preset),
       Brightness.dark,
     );
-    return GestureDetector(
+    // Um tema instalado pode ter fundo claro.
+    final onBackground = preset.background.computeLuminance() > 0.2
+        ? Colors.black
+        : Colors.white;
+    final card = GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
@@ -344,8 +348,10 @@ class _PresetCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               preset.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.white,
+                color: onBackground,
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.bold : FontWeight.normal,
               ),
@@ -353,6 +359,19 @@ class _PresetCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (onDelete == null) return card;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        card,
+        IconButton(
+          tooltip: tr('Excluir tema {name}', {'name': preset.name}),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.delete_outline, size: 18),
+          onPressed: onDelete,
+        ),
+      ],
     );
   }
 }

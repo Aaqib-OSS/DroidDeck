@@ -142,8 +142,8 @@ Large buttons add `columnSpan` and `rowSpan` (default 1; `row`/`column` is the t
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/backup` | Download every profile as a `.droiddeck` (zip). |
-| POST | `/api/backup` | Restore a `.droiddeck` (request body = the file). Same-id profiles are replaced. From outside the PC, refused with `403` if it would create privileged buttons. |
+| GET | `/api/backup` | Download every profile and installed theme as a `.droiddeck` (zip). |
+| POST | `/api/backup` | Restore a `.droiddeck` (request body = the file). Same-id profiles and themes are replaced. Returns `{imported, themes}` (how many profiles and themes came in). From outside the PC, refused with `403` if it would create privileged buttons. |
 | GET | `/api/steam/games` | Installed Steam games (`{value: appId, label: name}`). |
 | GET | `/api/steam/icon/{appId}` | `{iconBase64}`: a square PNG cut from the game's cover. |
 | GET | `/api/system/apps` | Programs with a visible window (for automatic profile switching). |
@@ -155,6 +155,17 @@ Large buttons add `columnSpan` and `rowSpan` (default 1; `row`/`column` is the t
 | GET | `/api/share/{profileId}/qr` | The share link as a PNG QR code. |
 | POST | `/api/share/preview` | `{data}` from a share link, without saving anything. Returns `{name, buttons, privileged, canKeep}`: `privileged` lists the profile's [privileged actions](../guide/actions.md) (`label`, `row`, `column`, `gesture`, `type`, `detail`); `canKeep` says whether this client may keep them (only the PC itself). |
 | POST | `/api/share/import` | `{data, keepPrivileged}` → saved as a new profile. Returns `{profileId, name, buttons, stripped}`. Privileged actions are removed unless `keepPrivileged` is `true` **and** the request comes from the PC itself. |
+
+## Themes: `/api/themes` { #themes }
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/themes` | Installed themes, each in the [theme file format](../guide/appearance.md#theme-files). |
+| POST | `/api/themes` | Installs a theme (request body = the file, up to 16 KB). A theme with the same `id` is replaced. Returns the saved theme; `400` with `{error}` says what is wrong. |
+| DELETE | `/api/themes/{id}` | Deletes a theme. `404` if it isn't installed. |
+
+Themes are only data, so remote clients can use these too. Which theme to use is each device's own
+choice.
 
 ## Automations: `/api/triggers` { #automations }
 
@@ -237,6 +248,7 @@ errors). The starting language comes from `?lang=pt|en|es` or, without it, from 
 | `ReceiveVolumeChange` | `{deviceId, type, data}` |
 | `ReceiveMuteState` | `{processName, muted}` |
 | `ReceiveDeckUpdate` | `{profileId}` |
+| `ReceiveThemesUpdate` | `{id}`: a theme was installed or deleted; `id` is null after restoring a backup |
 | `ReceiveLayoutUpdate` | `{rows, columns}` |
 | `ReceiveDiscordState` | Connection, mute/deaf, channel, volumes, voice mode, participants |
 | `ReceiveObsState` | Connection, current scene, recording/streaming/virtual cam/replay, scenes, audio inputs |

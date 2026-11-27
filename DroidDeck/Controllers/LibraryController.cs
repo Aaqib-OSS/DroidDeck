@@ -73,10 +73,10 @@ namespace DroidDeck.Controllers
         {
             using var ms = new MemoryStream();
             await Request.Body.CopyToAsync(ms);
-            ms.Position = 0;
+            var bytes = ms.ToArray();
 
             System.Collections.Generic.List<Models.DeckProfile> profiles;
-            try { profiles = BackupService.Read(ms); }
+            try { profiles = BackupService.Read(new MemoryStream(bytes)); }
             catch (InvalidDataException ex) { return BadRequest(new { error = L.Message(ex) }); }
 
             if (!ActionPolicy.IsLocal(HttpContext.Connection))
@@ -94,9 +94,11 @@ namespace DroidDeck.Controllers
             }
 
             var count = _backup.Import(profiles);
-            _logger.LogInformation("Backup importado: {Count} perfis", count);
+            var themes = _backup.ImportThemes(BackupService.ReadThemes(new MemoryStream(bytes)));
+            _logger.LogInformation("Backup importado: {Count} perfis, {Themes} temas", count, themes);
             await _hub.Clients.All.SendAsync("ReceiveDeckUpdate", new { profileId = (string?)null });
-            return Ok(new { imported = count });
+            if (themes > 0) await _hub.Clients.All.SendAsync("ReceiveThemesUpdate", new { id = (string?)null });
+            return Ok(new { imported = count, themes });
         }
 
         // ---- Perfis do Stream Deck da Elgato ----

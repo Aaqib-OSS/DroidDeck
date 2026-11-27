@@ -51,7 +51,11 @@ class DeckTile extends StatelessWidget {
     switch (deck.tileStyle) {
       case DeckTileStyle.solid:
         final fill = active ? on : (color ?? deck.tileColor);
-        fg = fill.computeLuminance() > 0.55 ? Colors.black87 : Colors.white;
+        // A cor de texto do tema vale sobre o botão do próprio tema; sobre a cor
+        // escolhida para o botão (ou a de ativo), o contraste decide.
+        final themed = !active && color == null ? deck.solidForeground : null;
+        fg = themed ??
+            (fill.computeLuminance() > 0.55 ? Colors.black87 : Colors.white);
         tile = Container(
           decoration: BoxDecoration(
             color: fill,

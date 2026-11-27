@@ -375,6 +375,25 @@ class DroidDeckClient {
     return ((response.data as Map?)?['imported'] as num?)?.toInt() ?? 0;
   }
 
+  /// Temas instalados no PC, cada um no formato do arquivo de tema. PCs de versões sem
+  /// temas respondem 404 (lança).
+  Future<List<Object?>> getThemes() async {
+    final response = await _dio.get('/api/themes');
+    return (response.data as List).cast<Object?>();
+  }
+
+  /// Instala um arquivo de tema no PC (o mesmo id substitui). Devolve o tema gravado.
+  Future<Map<String, dynamic>> importTheme(List<int> bytes) async {
+    final response = await _dio.post('/api/themes',
+        data: Uint8List.fromList(bytes),
+        options: Options(contentType: 'application/octet-stream'));
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<void> deleteTheme(String id) async {
+    await _dio.delete('/api/themes/$id');
+  }
+
   /// Controle deslizante: volume (0-100) do alvo ("output", "input" ou "app" + nome do
   /// processo). Null se o alvo não existe agora (app fechado).
   /// Estado de um controle deslizante: {volume, max, mute, label, text}. [params] são os

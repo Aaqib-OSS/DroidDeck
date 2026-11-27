@@ -143,8 +143,8 @@ casa do canto superior esquerdo).
 
 | Método | Caminho | Descrição |
 |---|---|---|
-| GET | `/api/backup` | Baixa todos os perfis num `.droiddeck` (zip). |
-| POST | `/api/backup` | Restaura um `.droiddeck` (corpo = o arquivo). Perfis com o mesmo id são substituídos. De fora do PC, recusa com `403` se for criar botões privilegiados. |
+| GET | `/api/backup` | Baixa todos os perfis e temas instalados num `.droiddeck` (zip). |
+| POST | `/api/backup` | Restaura um `.droiddeck` (corpo = o arquivo). Perfis e temas com o mesmo id são substituídos. Devolve `{imported, themes}` (quantos perfis e temas entraram). De fora do PC, recusa com `403` se for criar botões privilegiados. |
 | GET | `/api/steam/games` | Jogos instalados na Steam (`{value: appId, label: nome}`). |
 | GET | `/api/steam/icon/{appId}` | `{iconBase64}`: PNG quadrado recortado da capa do jogo. |
 | GET | `/api/system/apps` | Programas com janela visível (para a troca automática de perfil). |
@@ -156,6 +156,17 @@ casa do canto superior esquerdo).
 | GET | `/api/share/{profileId}/qr` | O link de compartilhamento como QR code em PNG. |
 | POST | `/api/share/preview` | `{data}` de um link compartilhado, sem gravar nada. Devolve `{name, buttons, privileged, canKeep}`: `privileged` lista as [ações privilegiadas](../guide/actions.md) do perfil (`label`, `row`, `column`, `gesture`, `type`, `detail`); `canKeep` diz se este cliente pode mantê-las (só o próprio PC). |
 | POST | `/api/share/import` | `{data, keepPrivileged}` → salvo como perfil novo. Devolve `{profileId, name, buttons, stripped}`. As ações privilegiadas são removidas, a menos que `keepPrivileged` seja `true` **e** o pedido venha do próprio PC. |
+
+## Temas: `/api/themes` { #themes }
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| GET | `/api/themes` | Temas instalados, cada um no [formato do arquivo de tema](../guide/appearance.md#theme-files). |
+| POST | `/api/themes` | Instala um tema (corpo = o arquivo, até 16 KB). Um tema com o mesmo `id` é substituído. Devolve o tema gravado; `400` com `{error}` diz o que está errado. |
+| DELETE | `/api/themes/{id}` | Exclui um tema. `404` se não estiver instalado. |
+
+Temas são só dados, então clientes remotos também podem usar essas rotas. Qual tema usar é escolha de
+cada aparelho.
 
 ## Automações: `/api/triggers` { #automations }
 
@@ -238,6 +249,7 @@ O idioma inicial vem de `?lang=pt|en|es` ou, sem ele, do `Accept-Language`.
 | `ReceiveVolumeChange` | `{deviceId, type, data}` |
 | `ReceiveMuteState` | `{processName, muted}` |
 | `ReceiveDeckUpdate` | `{profileId}` |
+| `ReceiveThemesUpdate` | `{id}`: um tema foi instalado ou excluído; `id` é nulo depois de restaurar um backup |
 | `ReceiveLayoutUpdate` | `{rows, columns}` |
 | `ReceiveDiscordState` | Conexão, mudo/ensurdecido, canal, volumes, modo de voz, participantes |
 | `ReceiveObsState` | Conexão, cena atual, gravação/transmissão/câmera virtual/replay, cenas, entradas de áudio |

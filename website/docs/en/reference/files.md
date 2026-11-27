@@ -8,6 +8,7 @@
 |---|---|
 | `Profiles\<id>.json` | One file per profile: name and buttons. Custom icons are embedded as base64. |
 | `layout.json` | Grid size reported by the phone (`rows`, `columns`). |
+| `Themes\<id>.json` | Installed [theme files](../guide/appearance.md#theme-files). |
 | `counters.json` | Values of the counter buttons, so they survive a restart. |
 | `toggles.json` | Two-state buttons that are on. |
 | `triggers.json` | [Automations](../guide/automations.md). |

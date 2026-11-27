@@ -365,6 +365,9 @@ class SignalRService {
       _logger.info('Deck update recebido');
     });
 
+    // Tema instalado, trocado ou excluído no PC.
+    _hubConnection?.on('ReceiveThemesUpdate', (_) => _syncThemes());
+
     // Estado de mute de um processo mudou → atualiza para os botões toggle.
     _hubConnection?.on('ReceiveMuteState', (arguments) {
       if (arguments != null && arguments.isNotEmpty) {
@@ -503,6 +506,7 @@ class SignalRService {
       _retryCount = 0;
       // A URL da reconexão ainda tem o idioma de quando conectou.
       _sendLanguage();
+      _syncThemes();
     });
 
     try {
@@ -512,12 +516,16 @@ class SignalRService {
       _retryCount = 0;
       _retryTimer?.cancel();
       _sendLanguage();
+      _syncThemes();
     } catch (e) {
       _logger.severe('SignalR Connection Failed: $e');
       connectionStatus.value = "Conn Error: $e";
       _scheduleRetry();
     }
   }
+
+  Future<void> _syncThemes() => ThemeController.instance
+      .syncInstalled(() => Injector.get<DroidDeckClient>().getThemes());
 
   /// Avisa o PC do idioma do app (mudou nas configurações ou reconectou).
   Future<void> _sendLanguage() async {
@@ -565,6 +573,7 @@ class SignalRService {
     _retryTimer?.cancel();
     _retryTimer = null;
     _retryCount = 0;
+    ThemeController.instance.forgetInstalled();
 
     if (_hubConnection != null) {
       final conn = _hubConnection!;

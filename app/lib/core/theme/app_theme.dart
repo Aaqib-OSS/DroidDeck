@@ -2,6 +2,7 @@ import 'package:droiddeck/core/i18n/i18n.dart';
 import 'package:flutter/material.dart';
 
 import 'deck_theme.dart';
+import 'theme_file.dart' show contrastRatio;
 
 /// Tema nomeado: define o visual escuro inteiro (fundo, superfícies, destaque e
 /// estilo dos botões). O claro deriva da cor de destaque.
@@ -16,18 +17,32 @@ class ThemePreset {
     required this.tile,
     required this.outline,
     required this.tileStyle,
+    this.activeColor,
+    this.foreground,
+    this.installed = false,
   }) : ptName = name;
 
   final String id;
-  /// Nome em português (chave de tradução); a tela usa [name].
+  /// Nome em português (chave de tradução); a tela usa [name]. Nos temas instalados é
+  /// o nome que veio no arquivo, sem tradução.
   final String ptName;
-  String get name => tr(ptName);
+  String get name => installed ? ptName : tr(ptName);
   final Color accent;
   final Color background;
   final Color surface;
   final Color tile;
   final Color outline;
   final DeckTileStyle tileStyle;
+
+  /// Cor de "ligado" dos botões sem cor de ativo própria; nula usa o vermelho padrão.
+  final Color? activeColor;
+
+  /// Ícone e texto sobre os botões; nula mantém o branco (no Sólido, preto ou branco
+  /// conforme o fundo).
+  final Color? foreground;
+
+  /// Veio de um arquivo de tema (ver theme_file.dart).
+  final bool installed;
 }
 
 /// Amarelo do logo (e do site): o destaque padrão do DroidDeck.
@@ -115,6 +130,7 @@ class ThemeSettings {
     this.mode = ThemeMode.dark,
     this.accent,
     this.tileStyle,
+    this.customPreset,
   });
 
   final String presetId;
@@ -122,7 +138,13 @@ class ThemeSettings {
   final Color? accent;
   final DeckTileStyle? tileStyle;
 
-  ThemePreset get preset => presetById(presetId);
+  /// Definição do tema instalado escolhido. Anda junto com a escolha (e é guardada no
+  /// aparelho) para valer na abertura e sem o PC.
+  final ThemePreset? customPreset;
+
+  ThemePreset get preset => customPreset != null && customPreset!.id == presetId
+      ? customPreset!
+      : presetById(presetId);
   Color get effectiveAccent => accent ?? preset.accent;
   DeckTileStyle get effectiveTileStyle => tileStyle ?? preset.tileStyle;
 
@@ -131,18 +153,44 @@ class ThemeSettings {
     ThemeMode? mode,
     Color? Function()? accent,
     DeckTileStyle? Function()? tileStyle,
+    ThemePreset? customPreset,
   }) {
     return ThemeSettings(
       presetId: presetId ?? this.presetId,
       mode: mode ?? this.mode,
       accent: accent != null ? accent() : this.accent,
       tileStyle: tileStyle != null ? tileStyle() : this.tileStyle,
+      customPreset: customPreset ?? this.customPreset,
     );
   }
+
+  /// Escolhe um tema: destaque e estilo voltam a ser os dele.
+  ThemeSettings withPreset(ThemePreset p) => ThemeSettings(
+        presetId: p.id,
+        mode: mode,
+        customPreset: p.installed ? p : null,
+      );
 }
 
 Color _onColor(Color c) =>
     c.computeLuminance() > 0.45 ? Colors.black : Colors.white;
+
+/// A cor dos controles precisa aparecer sobre [backgrounds]: abaixo de 3:1 (o mesmo limite
+/// do aviso de contraste), vai clareando ou escurecendo até chegar a 4,5:1, o de texto. Se
+/// os fundos forem tão diferentes que nenhum lado chega lá, fica no melhor dos dois.
+Color readableAccent(Color accent, List<Color> backgrounds) {
+  double worst(Color c) => backgrounds
+      .map((b) => contrastRatio(c, b))
+      .reduce((a, b) => a < b ? a : b);
+  if (worst(accent) >= 3) return accent;
+  final target =
+      worst(Colors.white) >= worst(Colors.black) ? Colors.white : Colors.black;
+  for (var step = 1; step < 20; step++) {
+    final candidate = Color.lerp(accent, target, step / 20)!;
+    if (worst(candidate) >= 4.5) return candidate;
+  }
+  return target;
+}
 
 ThemeData buildAppTheme(ThemeSettings s, Brightness brightness) {
   final preset = s.preset;
@@ -152,13 +200,21 @@ ThemeData buildAppTheme(ThemeSettings s, Brightness brightness) {
 
   // No tema claro, um destaque muito claro (o amarelo) vira texto ilegível sobre branco:
   // escurece até ter contraste, mantendo o tom.
-  final primary = !dark && accent.computeLuminance() > 0.4
+  var primary = !dark && accent.computeLuminance() > 0.4
       ? HSLColor.fromColor(accent).withLightness(0.30).toColor()
       : accent;
   var scheme = ColorScheme.fromSeed(
     seedColor: accent,
     brightness: brightness,
-  ).copyWith(primary: primary, onPrimary: _onColor(primary));
+  );
+  // Com um destaque apagado, "Cancelar" e "Importar tema" sumiam. O deck continua com a
+  // cor do tema; só os controles são ajustados.
+  if (dark) {
+    primary = readableAccent(primary, [preset.background, preset.surface]);
+  } else if (preset.installed) {
+    primary = readableAccent(primary, [scheme.surface]);
+  }
+  scheme = scheme.copyWith(primary: primary, onPrimary: _onColor(primary));
 
   DeckTheme deck;
   Color scaffold;
@@ -181,9 +237,10 @@ ThemeData buildAppTheme(ThemeSettings s, Brightness brightness) {
       tileColor: preset.tile,
       emptyTileColor: Color.lerp(preset.background, preset.tile, 0.6)!,
       outline: preset.outline,
-      foreground: Colors.white,
+      foreground: preset.foreground ?? Colors.white,
+      solidForeground: preset.foreground,
       accent: accent,
-      activeColor: const Color(0xFFB71C1C),
+      activeColor: preset.activeColor ?? const Color(0xFFB71C1C),
     );
   } else {
     scaffold = scheme.surface;
@@ -211,7 +268,7 @@ ThemeData buildAppTheme(ThemeSettings s, Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? preset.surface : scheme.inverseSurface,
       contentTextStyle: TextStyle(color: dark ? const Color(0xFFF4F4F5) : scheme.onInverseSurface),
-      actionTextColor: dark ? accent : scheme.inversePrimary,
+      actionTextColor: dark ? primary : scheme.inversePrimary,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: dark ? BorderSide(color: preset.outline.withValues(alpha: 0.16)) : BorderSide.none,
@@ -219,7 +276,7 @@ ThemeData buildAppTheme(ThemeSettings s, Brightness brightness) {
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 88, 16),
     ),
     // Foco do teclado visível no configurador (o padrão some no quase-preto).
-    focusColor: accent.withValues(alpha: dark ? 0.28 : 0.20),
+    focusColor: primary.withValues(alpha: dark ? 0.28 : 0.20),
     extensions: [deck],
   );
 }

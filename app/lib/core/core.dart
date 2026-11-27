@@ -30,6 +30,7 @@ export 'ui/molecules/media_control_widget.dart';
 export 'theme/deck_theme.dart';
 export 'theme/app_theme.dart';
 export 'theme/theme_controller.dart';
+export 'theme/theme_file.dart';
 export 'ui/molecules/deck_tile.dart';
 export 'web_mode.dart';
 export 'ui/friendly_error.dart';

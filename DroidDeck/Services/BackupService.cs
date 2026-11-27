@@ -4,13 +4,16 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using DroidDeck.Lib;
 using DroidDeck.Models;
 
 namespace DroidDeck.Services
 {
     /// <summary>
     /// Backup dos perfis num arquivo .droiddeck: um zip com manifest.json e um JSON por
-    /// perfil (os icones personalizados vao junto, em base64, dentro dos botoes).
+    /// perfil (os icones personalizados vao junto, em base64, dentro dos botoes), mais um
+    /// JSON por tema instalado em themes/. Versoes sem temas ignoram essa pasta, por isso o
+    /// formato continua o mesmo.
     ///
     /// Importar e restaurar: um perfil com o mesmo id substitui o atual, os demais sao
     /// adicionados. Os ids sao mantidos para os botoes "abrir perfil" continuarem apontando
@@ -29,8 +32,13 @@ namespace DroidDeck.Services
         };
 
         private readonly StreamDeckConfigService _config;
+        private readonly ThemeService _themes;
 
-        public BackupService(StreamDeckConfigService config) => _config = config;
+        public BackupService(StreamDeckConfigService config, ThemeService themes)
+        {
+            _config = config;
+            _themes = themes;
+        }
 
         public byte[] Export()
         {
@@ -48,6 +56,8 @@ namespace DroidDeck.Services
                 });
                 foreach (var p in profiles)
                     Write(zip, $"profiles/{p.Id}.json", p);
+                foreach (var t in _themes.List())
+                    Write(zip, $"themes/{t.Id}.json", t);
             }
             return ms.ToArray();
         }
@@ -96,6 +106,51 @@ namespace DroidDeck.Services
             {
                 throw new InvalidDataException("Arquivo de backup corrompido.", ex);
             }
+        }
+
+        /// <summary>
+        /// Temas de um backup ja aceito por <see cref="Read"/>. Um tema invalido fica de fora,
+        /// sem impedir a restauracao dos perfis.
+        /// </summary>
+        public static List<ThemeDefinition> ReadThemes(Stream stream)
+        {
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+            var themes = new List<ThemeDefinition>();
+            foreach (var entry in zip.Entries
+                         .Where(e => e.FullName.StartsWith("themes/") && e.FullName.EndsWith(".json"))
+                         .Take(ThemeService.MaxThemes))
+            {
+                try
+                {
+                    using var s = entry.Open();
+                    // Le so ate passar do limite: uma entrada enorme nao vai para a memoria.
+                    var buffer = new byte[ThemeService.MaxSize + 1];
+                    var length = s.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+                    themes.Add(ThemeService.Parse(buffer[..length]));
+                }
+                catch (Exception ex) when (ex is LocalizedException or InvalidDataException or IOException)
+                {
+                }
+            }
+            return themes;
+        }
+
+        /// <summary>Instala os temas; devolve quantos entraram (o limite pode barrar alguns).</summary>
+        public int ImportThemes(IEnumerable<ThemeDefinition> themes)
+        {
+            var count = 0;
+            foreach (var t in themes)
+            {
+                try
+                {
+                    _themes.Save(t);
+                    count++;
+                }
+                catch (LocalizedException)
+                {
+                }
+            }
+            return count;
         }
 
         public int Import(IEnumerable<DeckProfile> profiles)

@@ -32,6 +32,7 @@ class DeckTheme extends ThemeExtension<DeckTheme> {
     required this.foreground,
     required this.accent,
     required this.activeColor,
+    this.solidForeground,
   });
 
   final DeckTileStyle tileStyle;
@@ -55,6 +56,10 @@ class DeckTheme extends ThemeExtension<DeckTheme> {
 
   /// Cor de "ligado" quando o botão não define a sua.
   final Color activeColor;
+
+  /// Ícone e texto do botão Sólido sem cor própria, quando o tema define; nula escolhe
+  /// preto ou branco pelo contraste.
+  final Color? solidForeground;
 
   /// Fora do app (testes com um MaterialApp cru) a extensão não existe: deriva
   /// do esquema de cores para nunca quebrar.
@@ -93,6 +98,7 @@ class DeckTheme extends ThemeExtension<DeckTheme> {
     Color? foreground,
     Color? accent,
     Color? activeColor,
+    Color? solidForeground,
   }) {
     return DeckTheme(
       tileStyle: tileStyle ?? this.tileStyle,
@@ -103,6 +109,7 @@ class DeckTheme extends ThemeExtension<DeckTheme> {
       foreground: foreground ?? this.foreground,
       accent: accent ?? this.accent,
       activeColor: activeColor ?? this.activeColor,
+      solidForeground: solidForeground ?? this.solidForeground,
     );
   }
 
@@ -118,6 +125,7 @@ class DeckTheme extends ThemeExtension<DeckTheme> {
       foreground: Color.lerp(foreground, other.foreground, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       activeColor: Color.lerp(activeColor, other.activeColor, t)!,
+      solidForeground: t < 0.5 ? solidForeground : other.solidForeground,
     );
   }
 }

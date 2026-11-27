@@ -36,6 +36,68 @@ white.
 
 ![Deck with the OLED theme and amber accent](../../assets/screenshots/deck-oled.png)
 
+## Theme files { #theme-files }
+
+Besides the built-in themes, you can install your own, or ones other people made. A theme is a
+`.json` file with colors and a button style. It is only data: nothing in it runs.
+
+Under **Theme**:
+
+- **Import theme** installs a file on the PC and applies it to the current device. Choosing a file
+  works in the browser (the PC configurator, for instance), not in the Android app. Installed themes
+  then show up next to the built-in ones on every device paired with that PC. Importing a theme with
+  the same `id` as an installed one replaces it.
+- **Export current look** saves the theme in use, with your accent color and button style, as a new
+  theme file. In the browser it is downloaded; on the phone, Android's share sheet opens.
+- The trash icon under an installed theme deletes it from the PC.
+
+Each device keeps a copy of the installed theme it is using, so it stays on when the PC is off. If
+the theme is deleted on the PC, or you switch to a PC that doesn't have it, the device keeps using
+its copy and the Appearance screen says so, until you pick another theme. When the theme changes on
+the PC, the copy is updated.
+
+As with the built-in themes, the colors apply to the dark look; the light one only uses the accent.
+If text would be hard to read, the screen warns you, but the theme can still be used. Themes are
+included in the [backup](profiles.md#backup).
+
+### Format
+
+```json
+{
+  "format": 1,
+  "id": "rose-night",
+  "name": "Rose night",
+  "colors": {
+    "accent": "#FF4081",
+    "background": "#12080F",
+    "surface": "#1F0F1A",
+    "tile": "#2A1523",
+    "outline": "#F8D7E6",
+    "active": "#00897B",
+    "foreground": "#FFEEF5"
+  },
+  "tileStyle": "frame"
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `format` | yes | Format version: `1`. A file with a higher number is refused until DroidDeck is updated. |
+| `id` | yes | Identifies the theme and names its file on the PC: 1 to 64 characters among `a-z`, `0-9`, `-` and `_`, starting with a letter or digit. The built-in ids (`classico`, `neon`, `oled`, `ambar`, `synthwave`) and Windows device names (`con`, `nul`, `com1`…) are reserved. |
+| `name` | yes | Name shown in the app, 1 to 40 characters. It isn't translated. |
+| `colors.accent` | yes | Switches, links and highlights. |
+| `colors.background` | yes | Screen background. |
+| `colors.surface` | yes | Cards, dialogs and panels. |
+| `colors.tile` | yes | Buttons without a color of their own. |
+| `colors.outline` | yes | Frames and outlines; also tints the surface steps. |
+| `colors.active` | no | "On" color of buttons without an active color of their own. Default: dark red. |
+| `colors.foreground` | no | Button icons and text. Default: white; in the *Solid* style, black or white depending on the fill. In *Solid* it applies to buttons without a color of their own. |
+| `tileStyle` | yes | `solid`, `outline` or `frame`. |
+
+Colors are written as `#RRGGBB`. The file can have up to 16 KB, unknown fields are ignored, and the
+PC holds up to 100 themes. The app text color is not part of the theme (it is light in the dark
+look), so use a dark `background` and `surface`.
+
 ## Language
 
 **Language** picks the app's language: **Automatic** (the phone's), **Português**, **English** or **Español**. Action
