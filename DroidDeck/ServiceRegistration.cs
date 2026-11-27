@@ -22,6 +22,7 @@ namespace DroidDeck
             services.AddHostedService<SystemMonitorService>();
             services.AddSingleton<SteamLibrary>();
             services.AddSingleton<ThemeService>();
+            services.AddSingleton<IconPackService>();
             services.AddSingleton<BackupService>();
             services.AddSingleton<ButtonToggleService>();
             services.AddSingleton<Conditions>();

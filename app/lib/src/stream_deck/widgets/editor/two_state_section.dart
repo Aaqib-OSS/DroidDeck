@@ -1,6 +1,7 @@
 import 'package:droiddeck/core/core.dart';
 import 'package:flutter/material.dart';
 
+import '../../icon_packs/icon_pack_picker.dart';
 import 'look_pickers.dart';
 
 /// O que a seção "Dois estados" edita.
@@ -91,10 +92,16 @@ class _TwoStateSectionState extends State<TwoStateSection> {
       }
       return;
     }
-    if (image != null) {
-      widget.onChanged(v.copyWith(activeIconBase64: () => image, activeIcon: () => null));
-    }
+    if (image != null) _useImage(image);
   }
+
+  Future<void> _pickPackIcon() async {
+    final image = await pickPackIcon(context);
+    if (image != null && mounted) _useImage(image);
+  }
+
+  void _useImage(String image) =>
+      widget.onChanged(v.copyWith(activeIconBase64: () => image, activeIcon: () => null));
 
   @override
   Widget build(BuildContext context) {
@@ -153,16 +160,28 @@ class _TwoStateSectionState extends State<TwoStateSection> {
               onChanged: (t) => widget.onChanged(v.copyWith(activeLabel: t)),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(tr('Ícone quando ativo'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                TextButton.icon(
-                  onPressed: _pickImage,
-                  icon: const Icon(Icons.upload_file),
-                  label: Text(tr('Imagem')),
-                ),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(tr('Ícone quando ativo'),
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: _pickImage,
+                    icon: const Icon(Icons.upload_file),
+                    label: Text(tr('Imagem')),
+                  ),
+                  TextButton.icon(
+                    onPressed: _pickPackIcon,
+                    icon: const Icon(Icons.collections_outlined),
+                    label: Text(tr('Pacote de ícones')),
+                  ),
+                ],
+              ),
             ),
             if (v.activeIconBase64 != null)
               ImagePreview(

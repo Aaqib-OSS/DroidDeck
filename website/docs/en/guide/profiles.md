@@ -22,7 +22,8 @@ when focus moves to another program, the deck goes back to where it was.
 ## Backup { #backup }
 
 A backup is a `.droiddeck` file with every profile, button images included, and the installed
-[themes](appearance.md#theme-files).
+[themes](appearance.md#theme-files). Installed [icon packs](actions.md#icon-packs) are not included;
+the icons already on buttons are.
 
 - **In the PC configurator**: **Export backup** and **Import backup**, in the
   sidebar.

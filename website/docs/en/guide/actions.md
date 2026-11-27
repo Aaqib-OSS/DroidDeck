@@ -195,6 +195,52 @@ Lists the games installed in the PC's Steam (every library). Picking one gives t
 name and cover; tapping it launches the game through Steam. The cover comes from Steam's cache: if a
 game shows no image, open your Steam library once so it downloads the covers.
 
+## Icon packs { #icon-packs }
+
+Besides the built-in icons and your own images, you can use **icon packs** in the format made for the
+Stream Deck. In the button editor, **Icon pack** (under **Icon**, and also under **Icon when active**)
+opens the packs installed on the PC: pick a pack, search by name or tag, and tap an icon.
+
+- **Import pack** installs a `.streamDeckIconPack` or `.zip` file on the PC, up to 100 MB. Choosing a
+  file works in the browser (the PC configurator, for instance), not in the Android app, which can
+  pick icons from the packs already installed. Importing a pack with the same name and author as an
+  installed one replaces it. The trash icon deletes the pack from the PC.
+- **The button keeps its own copy** of the icon, like a custom image. It stays on the phone when the
+  PC is off, goes into the [backup](profiles.md#backup) and doesn't change if you delete or replace
+  the pack. The packs themselves are **not** in the backup (they can be large): keep the original
+  files and import them again on a new PC.
+- The picker shows the **author** the pack states and the **license** file that comes with it.
+  DroidDeck doesn't check or grant any license. The icons belong to their authors, so check the terms
+  before using a pack, and before sharing a backup that holds its icons.
+
+!!! warning "Packs bought or downloaded from Elgato Marketplace"
+    DroidDeck doesn't promise that Elgato Marketplace packs work, and their license may not allow
+    using the icons outside Elgato's software. Read the terms of each pack. DroidDeck doesn't open or
+    decrypt protected packs.
+
+### What a pack must contain
+
+A zip with `manifest.json` (with at least `Name`; `Author`, `Version`, `URL` and `License` are also
+read), `icons.json` (a list of `path`, `name` and `tags`, with `path` relative to `icons/`) and the
+`icons/` folder, either at the root or inside one folder whose name ends in `.sdIconPack`. One pack
+per file. This layout was checked against freely licensed community packs; Elgato doesn't document
+the `.streamDeckIconPack` file itself, so other packs may differ.
+
+| Icon in the pack | What the button stores |
+|---|---|
+| SVG, up to 512 KB | A 144 × 144 PNG, drawn when you pick it. Styles in a `<style>` block, filters and some other SVG features aren't drawn, so some icons can look different. |
+| PNG, JPEG or still GIF/WebP, up to 1 MB and 2048 px | The image, reduced to at most 144 px if it's larger. |
+| Animated GIF or WebP, up to 1 MB and 2048 px | The file as it is, so it keeps moving. |
+
+Anything else is skipped, and the picker says how many icons were left out and why: another file type,
+a file or image that is too large, an SVG with scripts, links to anything outside the file or chains
+of references, or an entry that is missing, damaged or points outside `icons/`. An import is also
+refused if the unpacked content passes 200 MB, the zip has more than 25,000 files or the list more
+than 20,000 icons. The PC holds up to 30 packs.
+
+Every button's image travels with its profile to the phone. Still icons are small, but many large
+animated ones make profiles heavier to sync.
+
 ## Size { #size }
 
 Under **Size** in the editor, **Width (cells)** and **Height (cells)** make a button span up to 4 × 4

@@ -196,6 +196,53 @@ Lista os jogos instalados na Steam do PC (todas as bibliotecas). Ao escolher um,
 e a capa do jogo; tocar abre o jogo pela Steam. A capa vem do cache da Steam: se um jogo aparecer sem
 imagem, abra a biblioteca da Steam uma vez para ela baixar as capas.
 
+## Pacotes de ícones { #icon-packs }
+
+Além dos ícones embutidos e das suas imagens, dá para usar **pacotes de ícones** no formato feito para
+o Stream Deck. No editor do botão, **Pacote de ícones** (em **Ícone** e também em **Ícone quando
+ativo**) abre os pacotes instalados no PC: escolha um pacote, busque por nome ou etiqueta e toque num
+ícone.
+
+- **Importar pacote** instala no PC um arquivo `.streamDeckIconPack` ou `.zip`, de até 100 MB.
+  Escolher arquivo funciona no navegador (no configurador do PC, por exemplo), não no app Android, que
+  escolhe ícones dos pacotes já instalados. Importar um pacote com o mesmo nome e autor de um
+  instalado o substitui. O ícone de lixeira exclui o pacote do PC.
+- **O botão guarda a própria cópia** do ícone, como uma imagem personalizada. Ela continua no celular
+  com o PC desligado, entra no [backup](profiles.md#backup) e não muda se você excluir ou substituir o
+  pacote. Os pacotes em si **não** entram no backup (podem ser grandes): guarde os arquivos originais
+  e importe de novo num PC novo.
+- O seletor mostra o **autor** que o pacote informa e o arquivo de **licença** que vem nele. O
+  DroidDeck não confere nem concede licença alguma. Os ícones são dos autores: confira os termos antes
+  de usar um pacote e antes de compartilhar um backup que leve os ícones dele.
+
+!!! warning "Pacotes comprados ou baixados no Elgato Marketplace"
+    O DroidDeck não garante que pacotes do Elgato Marketplace funcionem, e a licença deles pode não
+    permitir o uso dos ícones fora do software da Elgato. Leia os termos de cada pacote. O DroidDeck
+    não abre nem descriptografa pacotes protegidos.
+
+### O que o pacote precisa ter
+
+Um zip com `manifest.json` (com pelo menos `Name`; `Author`, `Version`, `URL` e `License` também são
+lidos), `icons.json` (uma lista de `path`, `name` e `tags`, com `path` relativo a `icons/`) e a pasta
+`icons/`, na raiz ou dentro de uma pasta com nome terminado em `.sdIconPack`. Um pacote por arquivo.
+Esse formato foi conferido com pacotes da comunidade de licença livre; a Elgato não documenta o
+arquivo `.streamDeckIconPack` em si, então outros pacotes podem ser diferentes.
+
+| Ícone no pacote | O que o botão guarda |
+|---|---|
+| SVG, até 512 KB | Um PNG de 144 × 144, desenhado na hora da escolha. Estilos num bloco `<style>`, filtros e alguns outros recursos de SVG não são desenhados, então alguns ícones podem ficar diferentes. |
+| PNG, JPEG ou GIF/WebP parado, até 1 MB e 2048 px | A imagem, reduzida para até 144 px se for maior. |
+| GIF ou WebP animado, até 1 MB e 2048 px | O arquivo como está, para continuar animado. |
+
+O resto é ignorado, e o seletor diz quantos ícones ficaram de fora e por quê: outro tipo de arquivo,
+arquivo ou imagem grande demais, SVG com script, ligação para fora do arquivo ou referências
+encadeadas, ou uma entrada ausente, corrompida ou que aponta para fora de `icons/`. A importação
+também é recusada se o conteúdo descompactado passar de 200 MB, o zip tiver mais de 25.000 arquivos ou
+a lista mais de 20.000 ícones. O PC guarda até 30 pacotes.
+
+A imagem de cada botão vai junto com o perfil para o celular. Ícones parados são pequenos, mas muitos
+animados grandes deixam os perfis mais pesados de sincronizar.
+
 ## Tamanho { #size }
 
 Em **Tamanho**, no editor, **Largura (casas)** e **Altura (casas)** fazem um botão ocupar até 4 × 4

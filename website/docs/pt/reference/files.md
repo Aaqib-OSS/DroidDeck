@@ -9,6 +9,7 @@
 | `Profiles\<id>.json` | Um arquivo por perfil: nome e botões. Ícones personalizados ficam embutidos em base64. |
 | `layout.json` | Tamanho da grade informado pelo celular (`rows`, `columns`). |
 | `Themes\<id>.json` | [Arquivos de tema](../guide/appearance.md#theme-files) instalados. |
+| `IconPacks\<id>\` | [Pacotes de ícones](../guide/actions.md#icon-packs) instalados: `pack.json`, `license.txt` e as imagens, renomeadas para números. Não entram no backup. |
 | `counters.json` | Valores dos botões de contador, para sobreviverem a um reinício. |
 | `toggles.json` | Botões de dois estados ligados. |
 | `triggers.json` | [Automações](../guide/automations.md). |

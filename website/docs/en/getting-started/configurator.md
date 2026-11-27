@@ -58,7 +58,7 @@ You can also edit on the phone itself:
 | Property | Description |
 |---|---|
 | **Label** | Text shown on the button. Media and soundboard buttons fill it automatically when empty. |
-| **Icon** | One of the built-in icons, or a custom image from your gallery (reduced to 512×512, stored in the profile). An animated GIF is kept as is and plays on the button; up to 2 MB. |
+| **Icon** | One of the built-in icons, an icon from an [icon pack](../guide/actions.md#icon-packs), or a custom image from your gallery (reduced to 512×512, stored in the profile). An animated GIF is kept as is and plays on the button; up to 2 MB. |
 | **Background colour** | Button colour. |
 | **Active colour** | Colour used when the button's state is "on" (muted mic, light on…). Available for actions with live state and for two-state buttons. |
 | **Action type** | What the button does — see [Buttons & actions](../guide/actions.md). |

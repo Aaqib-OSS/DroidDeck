@@ -54,6 +54,7 @@ dependencies:
   share_plus: ^12.0.2
   web: ^1.1.1
   wakelock_plus: ^1.5.2
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:

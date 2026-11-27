@@ -57,7 +57,7 @@ Você também pode editar no próprio celular:
 | Propriedade | Descrição |
 |---|---|
 | **Rótulo** | Texto exibido no botão. Botões de mídia e de soundboard o preenchem sozinhos quando vazio. |
-| **Ícone** | Um dos ícones embutidos, ou uma imagem personalizada da sua galeria (reduzida para 512×512, guardada no perfil). Um GIF animado vai como está e anima no botão; até 2 MB. |
+| **Ícone** | Um dos ícones embutidos, um ícone de um [pacote de ícones](../guide/actions.md#icon-packs) ou uma imagem personalizada da sua galeria (reduzida para 512×512, guardada no perfil). Um GIF animado vai como está e anima no botão; até 2 MB. |
 | **Background Color** | Cor do botão. |
 | **Cor ativa** | Cor usada quando o estado do botão está "ligado" (microfone silenciado, lâmpada acesa…). Disponível para ações com estado ao vivo e para botões de dois estados. |
 | **Action Type** | O que o botão faz — veja [Botões e ações](../guide/actions.md). |

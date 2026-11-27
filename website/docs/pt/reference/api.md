@@ -168,6 +168,19 @@ casa do canto superior esquerdo).
 Temas são só dados, então clientes remotos também podem usar essas rotas. Qual tema usar é escolha de
 cada aparelho.
 
+## Pacotes de ícones: `/api/iconpacks` { #icon-packs }
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| GET | `/api/iconpacks` | [Pacotes de ícones](../guide/actions.md#icon-packs) instalados: `{id, name, author, version, description, url, hasLicense, count, skipped: {unsupported, tooLarge, unsafe, invalid}}`. |
+| POST | `/api/iconpacks` | Instala um pacote (corpo = o arquivo, até 100 MB). Mesmo nome e autor = mesmo `id`, substituído. Devolve o resumo do pacote; `400` com `{error}` diz por que foi recusado. |
+| GET | `/api/iconpacks/{id}/icons?q=&offset=&limit=` | Uma página de ícones, `{total, offset, items: [{index, name, tags, type}]}`. `q` filtra por nome e etiquetas (todas as palavras). `limit` é 100 por padrão, no máximo 200. |
+| GET | `/api/iconpacks/{id}/icons/{index}` | A imagem. Vai com `nosniff`, uma Content-Security-Policy com `sandbox` e como anexo. |
+| GET | `/api/iconpacks/{id}/license` | A licença do pacote em texto puro (cortada em 256 KB). `404` se não houver. |
+| DELETE | `/api/iconpacks/{id}` | Exclui um pacote. Os botões mantêm as cópias dos ícones. |
+
+Pacotes são só dados, então clientes remotos também podem usar essas rotas.
+
 ## Automações: `/api/triggers` { #automations }
 
 | Método | Caminho | Descrição |

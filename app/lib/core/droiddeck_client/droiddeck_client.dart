@@ -394,6 +394,47 @@ class DroidDeckClient {
     await _dio.delete('/api/themes/$id');
   }
 
+  /// Pacotes de ícones instalados no PC. PCs de versões sem pacotes respondem 404 (lança).
+  Future<List<Object?>> getIconPacks() async {
+    final response = await _dio.get('/api/iconpacks');
+    return (response.data as List).cast<Object?>();
+  }
+
+  /// Instala um pacote de ícones no PC. Devolve o resumo, com o que foi ignorado.
+  Future<Map<String, dynamic>> importIconPack(List<int> bytes) async {
+    final response = await _dio.post('/api/iconpacks',
+        data: Uint8List.fromList(bytes),
+        options: Options(contentType: 'application/octet-stream'));
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Uma página dos ícones de um pacote, filtrada por nome e etiquetas.
+  Future<Map<String, dynamic>> getPackIcons(String packId,
+      {String query = '', int offset = 0, int limit = 100}) async {
+    final response = await _dio.get('/api/iconpacks/$packId/icons',
+        queryParameters: {'q': query, 'offset': offset, 'limit': limit});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Uint8List> getPackIconImage(String packId, int index,
+      {CancelToken? cancelToken}) async {
+    final response = await _dio.get<List<int>>(
+        '/api/iconpacks/$packId/icons/$index',
+        cancelToken: cancelToken,
+        options: Options(responseType: ResponseType.bytes));
+    return Uint8List.fromList(response.data!);
+  }
+
+  Future<String> getIconPackLicense(String packId) async {
+    final response = await _dio.get<String>('/api/iconpacks/$packId/license',
+        options: Options(responseType: ResponseType.plain));
+    return response.data ?? '';
+  }
+
+  Future<void> deleteIconPack(String packId) async {
+    await _dio.delete('/api/iconpacks/$packId');
+  }
+
   /// Controle deslizante: volume (0-100) do alvo ("output", "input" ou "app" + nome do
   /// processo). Null se o alvo não existe agora (app fechado).
   /// Estado de um controle deslizante: {volume, max, mute, label, text}. [params] são os

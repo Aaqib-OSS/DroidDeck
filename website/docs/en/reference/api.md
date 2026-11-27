@@ -167,6 +167,19 @@ Large buttons add `columnSpan` and `rowSpan` (default 1; `row`/`column` is the t
 Themes are only data, so remote clients can use these too. Which theme to use is each device's own
 choice.
 
+## Icon packs: `/api/iconpacks` { #icon-packs }
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/iconpacks` | Installed [icon packs](../guide/actions.md#icon-packs): `{id, name, author, version, description, url, hasLicense, count, skipped: {unsupported, tooLarge, unsafe, invalid}}`. |
+| POST | `/api/iconpacks` | Installs a pack (request body = the file, up to 100 MB). Same name and author = same `id`, replaced. Returns the pack's summary; `400` with `{error}` says why it was refused. |
+| GET | `/api/iconpacks/{id}/icons?q=&offset=&limit=` | A page of icons, `{total, offset, items: [{index, name, tags, type}]}`. `q` filters by name and tags (every word must match). `limit` defaults to 100, at most 200. |
+| GET | `/api/iconpacks/{id}/icons/{index}` | The image. Sent with `nosniff`, a `sandbox` Content-Security-Policy and as an attachment. |
+| GET | `/api/iconpacks/{id}/license` | The pack's license as plain text (cut at 256 KB). `404` if it has none. |
+| DELETE | `/api/iconpacks/{id}` | Deletes a pack. Buttons keep their copies of the icons. |
+
+Packs are only data, so remote clients can use these too.
+
 ## Automations: `/api/triggers` { #automations }
 
 | Method | Path | Description |

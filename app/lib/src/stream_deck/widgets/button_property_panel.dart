@@ -6,6 +6,7 @@ import 'package:droiddeck/src/stream_deck/actions/action_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../buttons/colors.dart';
+import '../icon_packs/icon_pack_picker.dart';
 import 'editor/info_section.dart';
 import 'editor/look_pickers.dart';
 import 'editor/two_state_section.dart';
@@ -156,6 +157,11 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
       return;
     }
     if (image != null) _suggestIcon(image);
+  }
+
+  Future<void> _pickPackIcon() async {
+    final image = await pickPackIcon(context);
+    if (image != null && mounted) _suggestIcon(image);
   }
 
   ActionPicker _picker(String label, DeckAction? initial, ValueChanged<DeckAction?> onChanged) =>
@@ -311,14 +317,19 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
     return [
       _buildSize(),
       const SizedBox(height: 24),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      Text(tr('Ícone'), style: bold),
+      Wrap(
+        spacing: 8,
         children: [
-          Text(tr('Ícone'), style: bold),
           TextButton.icon(
             onPressed: _pickImage,
             icon: const Icon(Icons.upload_file),
             label: Text(tr('Imagem própria')),
+          ),
+          TextButton.icon(
+            onPressed: _pickPackIcon,
+            icon: const Icon(Icons.collections_outlined),
+            label: Text(tr('Pacote de ícones')),
           ),
         ],
       ),
