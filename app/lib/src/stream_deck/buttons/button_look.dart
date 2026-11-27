@@ -74,7 +74,7 @@ class ButtonLook {
   /// O ícone escolhido pelo usuário; sem ele, [fallback] ou o ícone do tipo de ação.
   Widget icon({IconData? fallback, double? size}) {
     if (button.iconBase64?.isNotEmpty ?? false)
-      return base64Icon(button.iconBase64!);
+      return base64Icon(button.iconBase64!, size: size);
     if (button.iconName?.isNotEmpty ?? false) {
       return Icon(buttonIconData(button.iconName!), size: size);
     }
@@ -197,15 +197,21 @@ class ButtonLook {
     );
   }
 
-  static Widget base64Icon(String data) {
+  /// Imagem no lugar do ícone: do mesmo tamanho que um ícone ali (cresce com o botão).
+  static Widget base64Icon(String data, {double? size}) {
     try {
-      return Image.memory(
-        base64Decode(stripDataUri(data)),
-        width: 32,
-        height: 32,
-        errorBuilder: (_, __, ___) =>
-            const Icon(Icons.error, color: Colors.red),
-      );
+      final bytes = base64Decode(stripDataUri(data));
+      return Builder(builder: (context) {
+        final side = size ?? IconTheme.of(context).size ?? 32;
+        return Image.memory(
+          bytes,
+          width: side,
+          height: side,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) =>
+              const Icon(Icons.error, color: Colors.red),
+        );
+      });
     } catch (_) {
       return const Icon(Icons.broken_image);
     }
