@@ -30,6 +30,21 @@ namespace DroidDeck.Services
         public const long MaxSize = 50 * 1024 * 1024;
         private const int IconSize = 144;
 
+        // O arquivo vem de terceiros (um plugin pode trazer um) e poucos KB nele nao podem
+        // virar gigabytes. O maior Stream Deck tem 36 teclas.
+        private const int MaxPages = 200;
+        private const int MaxButtonsPerPage = 100;
+        private const int MaxImageBytes = 4 * 1024 * 1024;
+        private const int MaxImageDimension = 4096;
+        private const int MaxManifestBytes = 4 * 1024 * 1024;
+        /// <summary>Soma do base64 das imagens dos botoes; acima disso eles ficam sem imagem.</summary>
+        private const long MaxImageChars = 48L * 1024 * 1024;
+
+        private sealed class ImageBudget
+        {
+            public long Left = MaxImageChars;
+        }
+
         public class Result
         {
             public List<DeckProfile> Profiles { get; } = new();
@@ -66,7 +81,8 @@ namespace DroidDeck.Services
                 JsonObject? json;
                 try
                 {
-                    using var s = entry.Open();
+                    if (ReadUpTo(entry, MaxManifestBytes) is not { } bytes) continue;
+                    using var s = new MemoryStream(bytes);
                     json = JsonNode.Parse(s) as JsonObject;
                 }
                 catch (JsonException)
@@ -89,6 +105,8 @@ namespace DroidDeck.Services
                 }
                 if (actions == null) continue;
 
+                if (pages.Count >= MaxPages)
+                    throw new InvalidDataException("O arquivo não parece um perfil do Stream Deck.");
                 var key = Normalize(dir.TrimEnd('/').Split('/').Last());
                 pages.Add(new Page
                 {
@@ -130,13 +148,14 @@ namespace DroidDeck.Services
                 }
             }
 
+            var images = new ImageBudget();
             var topIndex = 0;
             foreach (var page in ordered)
             {
                 var profile = page.Profile;
                 profile.Rows = rows;
                 profile.Columns = columns;
-                profile.Buttons = BuildButtons(page, entries, byKey, rows, columns, result);
+                profile.Buttons = BuildButtons(page, entries, byKey, rows, columns, result, images);
                 result.Buttons += profile.Buttons.Count;
                 if (!page.IsChild)
                 {
@@ -160,20 +179,24 @@ namespace DroidDeck.Services
         }
 
         private static List<DeckButton> BuildButtons(Page page, Dictionary<string, ZipArchiveEntry> entries,
-            Dictionary<string, Page> byKey, int rows, int columns, Result result)
+            Dictionary<string, Page> byKey, int rows, int columns, Result result,
+            ImageBudget images)
         {
+            var cells = new HashSet<(int, int)>();
             var buttons = new List<(int row, int col, DeckButton button)>();
             foreach (var (coord, node) in page.Actions)
             {
                 if (node is not JsonObject a) continue;
                 var parts = coord.Split(',');
                 if (parts.Length != 2 || !int.TryParse(parts[0], out var col) || !int.TryParse(parts[1], out var row)) continue;
+                // Uma tecla por casa: "0,0" e "00,0" sao a mesma.
+                if (col < 0 || row < 0 || cells.Count >= MaxButtonsPerPage || !cells.Add((col, row))) continue;
 
                 var states = (a["States"] as JsonArray)?.OfType<JsonObject>().ToList() ?? new();
                 var button = new DeckButton
                 {
                     Label = Title(states.ElementAtOrDefault(0)),
-                    IconBase64 = Image(entries, page, coord, states.ElementAtOrDefault(0), 0),
+                    IconBase64 = Image(entries, page, coord, states.ElementAtOrDefault(0), 0, images),
                     BackgroundColor = "#1F1F23",
                 };
                 button.Action = MapAction(a, byKey, result);
@@ -200,7 +223,7 @@ namespace DroidDeck.Services
                 {
                     var activeLabel = Title(states[1]);
                     if (!string.IsNullOrEmpty(activeLabel) && activeLabel != button.Label) button.ActiveLabel = activeLabel;
-                    button.ActiveIconBase64 = Image(entries, page, coord, states[1], 1);
+                    button.ActiveIconBase64 = Image(entries, page, coord, states[1], 1, images);
                     // Acao sem estado proprio (atalho alternado): o DroidDeck guarda o estado.
                     if (button.Action?.Type is "hotkey" or "launch_app") button.Toggle = true;
                 }
@@ -446,7 +469,23 @@ namespace DroidDeck.Services
             return string.IsNullOrEmpty(title) ? null : title;
         }
 
-        private static string? Image(Dictionary<string, ZipArchiveEntry> entries, Page page, string coord, JsonObject? state, int index)
+        // Conta o que sai do zip: o tamanho declarado no cabecalho nao vale nada.
+        private static byte[]? ReadUpTo(ZipArchiveEntry entry, int max)
+        {
+            using var input = entry.Open();
+            using var output = new MemoryStream();
+            var buffer = new byte[16 * 1024];
+            int read;
+            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (output.Length + read > max) return null;
+                output.Write(buffer, 0, read);
+            }
+            return output.ToArray();
+        }
+
+        private static string? Image(Dictionary<string, ZipArchiveEntry> entries, Page page, string coord,
+            JsonObject? state, int index, ImageBudget budget)
         {
             var candidates = new List<string>();
             if ((string?)state?["Image"] is { Length: > 0 } image && !image.StartsWith("data:"))
@@ -460,10 +499,13 @@ namespace DroidDeck.Services
                 if (!entries.TryGetValue(path, out var entry)) continue;
                 try
                 {
-                    using var s = entry.Open();
-                    using var ms = new MemoryStream();
-                    s.CopyTo(ms);
-                    return Resize(ms.ToArray());
+                    if (budget.Left <= 0 || ReadUpTo(entry, MaxImageBytes) is not { } bytes) continue;
+                    // Um arquivo de poucos KB pode ter gigabytes depois de decodificado.
+                    if (TooLarge(bytes)) continue;
+                    var resized = Resize(bytes);
+                    if (resized.Length > budget.Left) continue;
+                    budget.Left -= resized.Length;
+                    return resized;
                 }
                 catch
                 {
@@ -474,6 +516,15 @@ namespace DroidDeck.Services
         }
 
         /// <summary>Reduz para 144 px em PNG (as imagens da Elgato chegam a 288 px).</summary>
+        // Le so o cabecalho, sem decodificar os pixels.
+        private static bool TooLarge(byte[] bytes)
+        {
+            using var input = new MemoryStream(bytes);
+            using var header = System.Drawing.Image.FromStream(input,
+                useEmbeddedColorManagement: false, validateImageData: false);
+            return header.Width > MaxImageDimension || header.Height > MaxImageDimension;
+        }
+
         private static string Resize(byte[] bytes)
         {
             using var input = new MemoryStream(bytes);
