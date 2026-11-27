@@ -247,6 +247,19 @@ namespace DroidDeck
                         // Idioma da resposta (Accept-Language) para L.T.
                         app.UseLanguage();
 
+                        // No localhost o configurador recebe a chave sozinho: outro site nao pode
+                        // coloca-lo num iframe e aproveitar os cliques de quem usa o PC. Pela
+                        // rede nao ha chave automatica, e um painel pode continuar embutindo.
+                        app.Use((context, next) =>
+                        {
+                            if (DroidDeck.Services.ActionPolicy.IsLoopbackHost(context.Request.Host))
+                            {
+                                context.Response.Headers.XFrameOptions = "SAMEORIGIN";
+                                context.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'self'";
+                            }
+                            return next();
+                        });
+
                         // Enable static files for Web Editor
                         app.UseWebBuildStamp(app.ApplicationServices.GetRequiredService<IWebHostEnvironment>());
                         app.UseDefaultFiles();
