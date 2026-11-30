@@ -1265,5 +1265,20 @@
   "Um alvo do tally estiver no ar": "Un objetivo del tally esté al aire",
   "Um alvo do tally estiver em preview": "Un objetivo del tally esté en preview",
   "Quando um alvo do tally entrar no ar": "Cuando un objetivo del tally salga al aire",
-  "Quando um alvo do tally sair do ar": "Cuando un objetivo del tally deje el aire"
+  "Quando um alvo do tally sair do ar": "Cuando un objetivo del tally deje el aire",
+  "Ações que executam algo no PC removidas: {n}.": "Acciones que ejecutan algo en el PC eliminadas: {n}.",
+  "Abrir programa ou site": "Abrir programa o sitio",
+  "Requisição HTTP": "Petición HTTP",
+  "Script": "Script",
+  "Mensagem de rede": "Mensaje de red",
+  "Comando que roda sozinho": "Comando que se ejecuta solo",
+  "Endereço consultado sozinho": "Dirección que se consulta sola",
+  "toque longo": "pulsación larga",
+  "toque duplo": "doble toque",
+  "quando ligado": "cuando está activo",
+  "Botão na linha {row}, coluna {column}": "Botón en la fila {row}, columna {column}",
+  "Este perfil tem ações que executam algo no seu PC. Algumas rodam sem você apertar nada.": "Este perfil tiene acciones que ejecutan algo en tu PC. Algunas se ejecutan sin que pulses nada.",
+  "Manter essas ações": "Conservar estas acciones",
+  "Marque só se você confia em quem mandou o link. Sem marcar, o perfil entra sem elas.": "Márcalo solo si confías en quien envió el enlace. Sin marcar, el perfil entra sin ellas.",
+  "Fora do PC, o perfil entra sem essas ações.": "Fuera del PC, el perfil entra sin estas acciones."
 }

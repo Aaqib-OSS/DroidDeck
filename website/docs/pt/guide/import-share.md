@@ -67,8 +67,13 @@ um perfil novo.
 - **Imagens próprias não vão** (o link ficaria grande demais); ícones embutidos, rótulos, cores e ações
   vão. Para levar as imagens também, use o [backup](profiles.md#backup).
 - A troca automática pelo app e a marca de "perfil padrão" não são compartilhadas.
-- Como na importação do Stream Deck, ações privilegiadas só entram quando a importação é feita no
-  próprio PC: o DroidDeck precisa estar aberto no computador onde o link é aberto.
+- Qualquer pessoa pode montar um link, então o configurador lista o que no perfil **executa algo no
+  PC** (atalhos, teclas, programas, scripts, requisições HTTP, mensagens de rede e botões de
+  informação que rodam um comando ou leem um endereço) e mostra o que cada um roda. Essas ações só
+  entram se você marcar **Manter essas ações**. Sem marcar, os botões entram sem elas. Marque só se
+  confiar em quem mandou o link.
+- Como na importação do Stream Deck, essas ações só podem ser mantidas quando a importação é feita
+  no próprio PC: o DroidDeck precisa estar aberto no computador onde o link é aberto.
 
 !!! warning "Confira antes de compartilhar"
     O link leva os parâmetros de todos os botões: URLs de webhook, cabeçalhos HTTP, comandos, entidades

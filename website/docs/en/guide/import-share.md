@@ -65,7 +65,12 @@ configurator at `http://localhost:4787/?import=…`, which asks before adding it
 - **Custom images are not included** (the link would get too long); built-in icons, labels, colours
   and actions are. To take the images too, use a [backup](profiles.md#backup).
 - Automatic switching by app and the "default profile" mark are not shared.
-- Like a Stream Deck import, privileged actions only come in when the import is done on the PC itself:
+- Anyone can build a link, so the configurator lists what in the profile **runs something on the PC**
+  (shortcuts, keys, programs, scripts, HTTP requests, network messages, and info buttons that run a
+  command or fetch an address) and shows what each one runs. Those actions only come in if you check
+  **Keep these actions**. If you don't, the buttons are imported without them. Only check it if you
+  trust whoever sent the link.
+- Like a Stream Deck import, those actions can only be kept when the import is done on the PC itself:
   DroidDeck must be running on the computer where the link is opened.
 
 !!! warning "Check before sharing"

@@ -103,6 +103,87 @@ namespace DroidDeck.Services
                        new DeckAction { Parameters = b.DynamicParameters ?? new() });
 
         /// <summary>
+        /// Uma acao que executa codigo, para mostrar a quem decide. Gesture e o slot do botao
+        /// ou "info" (botao de informacao); Detail sao os parametros, que dizem o que roda --
+        /// o rotulo do botao e escolhido por quem montou o perfil.
+        /// </summary>
+        public record PrivilegedItem(string Label, int Row, int Column, string Gesture, string Type, string Detail);
+
+        private const int MaxDetail = 2000;
+
+        public static List<PrivilegedItem> DescribePrivileged(DeckProfile profile)
+        {
+            var items = new List<PrivilegedItem>();
+            foreach (var b in profile.Buttons)
+            {
+                void Add(string gesture, string? type, Dictionary<string, string>? parameters) =>
+                    items.Add(new PrivilegedItem(b.Label ?? "", b.Row, b.Column, gesture,
+                        (type ?? "").ToLowerInvariant(), Detail(parameters)));
+
+                foreach (var slot in DeckButton.ActionSlots)
+                {
+                    var action = b.ActionFor(slot);
+                    if (!IsPrivileged(action)) continue;
+                    if (!string.Equals(action!.Type, "multi", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Add(slot, action.Type, action.Parameters);
+                        continue;
+                    }
+                    // Multi-acao: mostra os passos que executam algo.
+                    try
+                    {
+                        var steps = JsonSerializer.Deserialize<List<MultiStep>>(action.Parameters["steps"], JsonOpts)!;
+                        foreach (var step in steps.Where(s => PrivilegedTypes.Contains(s.Type ?? "")))
+                            Add(slot, step.Type, step.Parameters);
+                    }
+                    catch (Exception ex) when (ex is JsonException or NullReferenceException)
+                    {
+                        Add(slot, action.Type, action.Parameters);
+                    }
+                }
+                if (IsPrivilegedInfo(b)) Add("info", b.DynamicType, b.DynamicParameters);
+            }
+            return items;
+        }
+
+        private static string Detail(Dictionary<string, string>? parameters)
+        {
+            if (parameters == null) return "";
+            // Espacos e quebras de linha viram um so: um monte deles nao esconde o resto.
+            var text = string.Join("; ", parameters.Select(kv => kv.Key + "=" +
+                string.Join(" ", (kv.Value ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
+            return text.Length <= MaxDetail ? text : text[..MaxDetail] + $"… (+{text.Length - MaxDetail})";
+        }
+
+        /// <summary>Tira tudo que executa codigo. Devolve quantas acoes sairam.</summary>
+        public static int StripPrivileged(DeckProfile profile)
+        {
+            var stripped = 0;
+            foreach (var b in profile.Buttons)
+            {
+                foreach (var slot in DeckButton.ActionSlots)
+                {
+                    if (!IsPrivileged(b.ActionFor(slot))) continue;
+                    switch (slot)
+                    {
+                        case "longPress": b.LongPressAction = null; break;
+                        case "doubleTap": b.DoubleTapAction = null; break;
+                        case "active": b.ActiveAction = null; break;
+                        default: b.Action = null; break;
+                    }
+                    stripped++;
+                }
+                if (IsPrivilegedInfo(b))
+                {
+                    b.DynamicType = null;
+                    b.DynamicParameters = null;
+                    stripped++;
+                }
+            }
+            return stripped;
+        }
+
+        /// <summary>
         /// Para gravacoes vindas de fora do PC: devolve o primeiro botao que cria ou altera
         /// uma acao privilegiada (comparando com o mesmo botao, pelo id, no perfil salvo),
         /// ou null se a gravacao so mexe no que e permitido. Mover, renomear, recolorir ou

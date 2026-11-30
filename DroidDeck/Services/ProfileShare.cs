@@ -79,7 +79,14 @@ namespace DroidDeck.Services
                 p.AutoSwitchApps = null;
                 p.Name = string.IsNullOrWhiteSpace(p.Name) ? "Perfil compartilhado" : p.Name.Trim();
                 p.Buttons ??= new List<DeckButton>();
-                foreach (var b in p.Buttons) b.Id = Guid.NewGuid().ToString();
+                p.Buttons.RemoveAll(b => b == null);
+                foreach (var b in p.Buttons)
+                {
+                    b.Id = Guid.NewGuid().ToString();
+                    // "parameters": null no link.
+                    foreach (var slot in DeckButton.ActionSlots)
+                        if (b.ActionFor(slot) is { Parameters: null } action) action.Parameters = new();
+                }
                 return p;
             }
             catch (Exception ex) when (ex is FormatException or JsonException or InvalidDataException or IOException)

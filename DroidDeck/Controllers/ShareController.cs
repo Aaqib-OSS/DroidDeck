@@ -51,11 +51,34 @@ namespace DroidDeck.Controllers
         public class ImportRequest
         {
             public string? Data { get; set; }
+
+            /// <summary>
+            /// Manter as acoes que executam codigo. So vale para pedido do proprio PC; sem
+            /// marcar, o perfil entra sem elas.
+            /// </summary>
+            public bool KeepPrivileged { get; set; }
+        }
+
+        /// <summary>O que ha no link, antes de importar: nada e gravado.</summary>
+        [HttpPost("preview")]
+        public IActionResult Preview([FromBody] ImportRequest request)
+        {
+            Models.DeckProfile profile;
+            try { profile = ProfileShare.Decode(request.Data ?? ""); }
+            catch (InvalidDataException ex) { return BadRequest(new { error = L.Message(ex) }); }
+
+            return Ok(new
+            {
+                name = profile.Name,
+                buttons = profile.Buttons.Count,
+                privileged = ActionPolicy.DescribePrivileged(profile),
+                canKeep = ActionPolicy.IsLocal(HttpContext.Connection),
+            });
         }
 
         /// <summary>
-        /// Importa o perfil de um link como perfil novo. De fora do PC, botoes que executam
-        /// codigo entram sem a acao (mesma regra do POST profiles).
+        /// Importa o perfil de um link como perfil novo. Botoes que executam codigo entram sem
+        /// a acao, a menos que o proprio PC peca para mante-las (o link vem de qualquer um).
         /// </summary>
         [HttpPost("import")]
         public async Task<IActionResult> Import([FromBody] ImportRequest request)
@@ -64,31 +87,8 @@ namespace DroidDeck.Controllers
             try { profile = ProfileShare.Decode(request.Data ?? ""); }
             catch (InvalidDataException ex) { return BadRequest(new { error = L.Message(ex) }); }
 
-            var stripped = 0;
-            if (!ActionPolicy.IsLocal(HttpContext.Connection))
-            {
-                foreach (var b in profile.Buttons)
-                {
-                    foreach (var slot in Models.DeckButton.ActionSlots)
-                    {
-                        if (!ActionPolicy.IsPrivileged(b.ActionFor(slot))) continue;
-                        switch (slot)
-                        {
-                            case "longPress": b.LongPressAction = null; break;
-                            case "doubleTap": b.DoubleTapAction = null; break;
-                            case "active": b.ActiveAction = null; break;
-                            default: b.Action = null; break;
-                        }
-                        stripped++;
-                    }
-                    if (ActionPolicy.IsPrivilegedInfo(b))
-                    {
-                        b.DynamicType = null;
-                        b.DynamicParameters = null;
-                        stripped++;
-                    }
-                }
-            }
+            var keep = request.KeepPrivileged && ActionPolicy.IsLocal(HttpContext.Connection);
+            var stripped = keep ? 0 : ActionPolicy.StripPrivileged(profile);
 
             _config.SaveProfile(profile);
             await _hub.Clients.All.SendAsync("ReceiveDeckUpdate", new { profileId = profile.Id });

@@ -153,7 +153,8 @@ Large buttons add `columnSpan` and `rowSpan` (default 1; `row`/`column` is the t
 | POST | `/api/import/streamdeck` | Imports a `.streamDeckProfile` (request body = the file, up to 50 MB) as new profiles. Returns `{profiles, buttons, unsupported, stripped, firstProfileId}`; from outside the PC, privileged buttons come in without their action and `stripped` counts them. `400` with `{error}` if it isn't a Stream Deck profile. |
 | GET | `/api/share/{profileId}` | `{data, url, qr, images}`: the profile compressed into a link (`url` is the site's share page with `#data`); `qr` says whether it fits in a QR code; `images` whether custom images were left out. |
 | GET | `/api/share/{profileId}/qr` | The share link as a PNG QR code. |
-| POST | `/api/share/import` | `{data}` from a share link → saved as a new profile. Returns `{profileId, name, buttons, stripped}`; same privileged-action rule as the Stream Deck import. |
+| POST | `/api/share/preview` | `{data}` from a share link, without saving anything. Returns `{name, buttons, privileged, canKeep}`: `privileged` lists the profile's [privileged actions](../guide/actions.md) (`label`, `row`, `column`, `gesture`, `type`, `detail`); `canKeep` says whether this client may keep them (only the PC itself). |
+| POST | `/api/share/import` | `{data, keepPrivileged}` → saved as a new profile. Returns `{profileId, name, buttons, stripped}`. Privileged actions are removed unless `keepPrivileged` is `true` **and** the request comes from the PC itself. |
 
 ## Automations: `/api/triggers` { #automations }
 

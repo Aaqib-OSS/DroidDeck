@@ -1265,5 +1265,20 @@
   "Um alvo do tally estiver no ar": "A tally target is on air",
   "Um alvo do tally estiver em preview": "A tally target is in preview",
   "Quando um alvo do tally entrar no ar": "When a tally target goes on air",
-  "Quando um alvo do tally sair do ar": "When a tally target goes off air"
+  "Quando um alvo do tally sair do ar": "When a tally target goes off air",
+  "Ações que executam algo no PC removidas: {n}.": "Actions that run something on the PC removed: {n}.",
+  "Abrir programa ou site": "Open program or website",
+  "Requisição HTTP": "HTTP request",
+  "Script": "Script",
+  "Mensagem de rede": "Network message",
+  "Comando que roda sozinho": "Command that runs on its own",
+  "Endereço consultado sozinho": "Address fetched on its own",
+  "toque longo": "long press",
+  "toque duplo": "double tap",
+  "quando ligado": "when on",
+  "Botão na linha {row}, coluna {column}": "Button at row {row}, column {column}",
+  "Este perfil tem ações que executam algo no seu PC. Algumas rodam sem você apertar nada.": "This profile has actions that run something on your PC. Some run without you pressing anything.",
+  "Manter essas ações": "Keep these actions",
+  "Marque só se você confia em quem mandou o link. Sem marcar, o perfil entra sem elas.": "Check this only if you trust whoever sent the link. If unchecked, the profile is imported without them.",
+  "Fora do PC, o perfil entra sem essas ações.": "Away from the PC, the profile is imported without these actions."
 }

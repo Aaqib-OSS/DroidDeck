@@ -154,7 +154,8 @@ casa do canto superior esquerdo).
 | POST | `/api/import/streamdeck` | Importa um `.streamDeckProfile` (corpo = o arquivo, até 50 MB) como perfis novos. Devolve `{profiles, buttons, unsupported, stripped, firstProfileId}`; de fora do PC, botões privilegiados entram sem a ação e `stripped` conta quantos. `400` com `{error}` se não for um perfil do Stream Deck. |
 | GET | `/api/share/{profileId}` | `{data, url, qr, images}`: o perfil comprimido num link (`url` é a página de compartilhamento do site com `#data`); `qr` diz se cabe num QR code; `images`, se imagens próprias ficaram de fora. |
 | GET | `/api/share/{profileId}/qr` | O link de compartilhamento como QR code em PNG. |
-| POST | `/api/share/import` | `{data}` de um link compartilhado → salvo como perfil novo. Devolve `{profileId, name, buttons, stripped}`; mesma regra das ações privilegiadas da importação do Stream Deck. |
+| POST | `/api/share/preview` | `{data}` de um link compartilhado, sem gravar nada. Devolve `{name, buttons, privileged, canKeep}`: `privileged` lista as [ações privilegiadas](../guide/actions.md) do perfil (`label`, `row`, `column`, `gesture`, `type`, `detail`); `canKeep` diz se este cliente pode mantê-las (só o próprio PC). |
+| POST | `/api/share/import` | `{data, keepPrivileged}` → salvo como perfil novo. Devolve `{profileId, name, buttons, stripped}`. As ações privilegiadas são removidas, a menos que `keepPrivileged` seja `true` **e** o pedido venha do próprio PC. |
 
 ## Automações: `/api/triggers` { #automations }
 
