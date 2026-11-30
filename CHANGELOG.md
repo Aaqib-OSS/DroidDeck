@@ -1,3 +1,12 @@
+## [1.14.3](https://github.com/ggfto/DroidDeck/compare/v1.14.2...v1.14.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **seguranca:** configurador no localhost nao pode ser enquadrado por outro site ([485712f](https://github.com/ggfto/DroidDeck/commit/485712f8f73ddccf32918d46dd6b88d5a3327805))
+* **seguranca:** importacao de perfil do Stream Deck com tetos de paginas, teclas e imagens ([ea92481](https://github.com/ggfto/DroidDeck/commit/ea92481f11258437bd73b1b3c545047d2c3627e2))
+* **seguranca:** importar perfil por link avisa o que roda no PC e so mantem se marcado ([07ce29d](https://github.com/ggfto/DroidDeck/commit/07ce29d6ecb75124a625122c78a81361727c083f))
+
 ## [1.14.2](https://github.com/ggfto/DroidDeck/compare/v1.14.1...v1.14.2) (2026-11-27)
 
 
