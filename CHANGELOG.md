@@ -1,3 +1,17 @@
+# [1.15.0](https://github.com/ggfto/DroidDeck/compare/v1.14.3...v1.15.0) (2026-12-01)
+
+
+### Bug Fixes
+
+* **botao:** imagem do botao cresce junto com o tamanho dele, como os icones ([cdd6a24](https://github.com/ggfto/DroidDeck/commit/cdd6a2499e9924c7e2e27c604dbbbb99d0f4eec6))
+
+
+### Features
+
+* **icones:** importa pacotes de icones no formato do Stream Deck ([86c53be](https://github.com/ggfto/DroidDeck/commit/86c53be2d2b379d7750f576ffb89cd4ea2a269df))
+* **plugins:** suporte experimental a plugins de terceiros ([7dbdd15](https://github.com/ggfto/DroidDeck/commit/7dbdd1559305fff8dc9b3e0056b7c129af49550e))
+* **temas:** temas de cores em arquivos JSON ([d299df1](https://github.com/ggfto/DroidDeck/commit/d299df1bd45c21228100ac8e5a97ac8d517e1a94))
+
 ## [1.14.3](https://github.com/ggfto/DroidDeck/compare/v1.14.2...v1.14.3) (2026-11-30)
 
 
