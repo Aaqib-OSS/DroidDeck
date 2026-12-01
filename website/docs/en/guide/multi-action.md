@@ -7,6 +7,9 @@ is waited **before** it runs. The editor offers three step kinds:
 - **Open app**: a path, like the [Open program](actions.md#launch-app) action;
 - **Mute app**: toggles mute of a process.
 
+With [plugins](plugins.md#multi-actions) (experimental) turned on, the PC configurator also offers a
+**Plugin (experimental)** step.
+
 Example, "Start meeting": open the meeting app, wait 3000 ms, send `^+m`.
 
 Steps of other types (Discord, OBS, scripts..., for example from a

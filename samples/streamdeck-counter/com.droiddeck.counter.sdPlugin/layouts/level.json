@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+  "id": "level",
+  "controller": "Encoder",
+  "items": [
+    { "key": "title", "type": "text", "rect": [10, 6, 180, 22], "font": { "size": 16, "weight": 600 } },
+    { "key": "icon", "type": "pixmap", "rect": [10, 34, 36, 36] },
+    { "key": "value", "type": "text", "rect": [52, 30, 138, 44], "font": { "size": 34, "weight": 700 }, "alignment": "right" },
+    {
+      "key": "level",
+      "type": "gbar",
+      "rect": [10, 76, 180, 20],
+      "bar_h": 10,
+      "border_w": 0,
+      "bar_bg_c": "0:#204cfe,0.5:yellow,1:red"
+    }
+  ]
+}

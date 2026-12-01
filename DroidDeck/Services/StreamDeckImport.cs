@@ -49,6 +49,8 @@ namespace DroidDeck.Services
         {
             public List<DeckProfile> Profiles { get; } = new();
             public int Buttons { get; set; }
+            /// <summary>Ids dos perfis que sao paginas (os outros sao pastas), na ordem.</summary>
+            public List<string> Pages { get; } = new();
             /// <summary>Nomes das acoes sem equivalente (sem repeticao).</summary>
             public SortedSet<string> Unsupported { get; } = new(StringComparer.OrdinalIgnoreCase);
         }
@@ -63,7 +65,15 @@ namespace DroidDeck.Services
             public bool IsChild;
         }
 
-        public static Result Read(Stream stream, int rows, int columns)
+        /// <summary>
+        /// Troca o mapeamento das acoes: recebe a acao do arquivo, uma funcao que da o id do
+        /// perfil de uma pasta DESTE arquivo (pelo ProfileUUID) e o botao que esta sendo montado.
+        /// </summary>
+        internal delegate DeckAction? ActionMapper(JsonObject action, Func<string?, string?> childProfile, DeckButton button);
+
+        public static Result Read(Stream stream, int rows, int columns) => Read(stream, rows, columns, null);
+
+        internal static Result Read(Stream stream, int rows, int columns, ActionMapper? mapper)
         {
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
             var entries = zip.Entries
@@ -155,12 +165,13 @@ namespace DroidDeck.Services
                 var profile = page.Profile;
                 profile.Rows = rows;
                 profile.Columns = columns;
-                profile.Buttons = BuildButtons(page, entries, byKey, rows, columns, result, images);
+                profile.Buttons = BuildButtons(page, entries, byKey, rows, columns, result, mapper, images);
                 result.Buttons += profile.Buttons.Count;
                 if (!page.IsChild)
                 {
                     topIndex++;
                     profile.Name = topIndex == 1 ? profileName : $"{profileName} ({topIndex})";
+                    result.Pages.Add(profile.Id);
                 }
                 result.Profiles.Add(profile);
             }
@@ -179,7 +190,7 @@ namespace DroidDeck.Services
         }
 
         private static List<DeckButton> BuildButtons(Page page, Dictionary<string, ZipArchiveEntry> entries,
-            Dictionary<string, Page> byKey, int rows, int columns, Result result,
+            Dictionary<string, Page> byKey, int rows, int columns, Result result, ActionMapper? mapper,
             ImageBudget images)
         {
             var cells = new HashSet<(int, int)>();
@@ -199,7 +210,9 @@ namespace DroidDeck.Services
                     IconBase64 = Image(entries, page, coord, states.ElementAtOrDefault(0), 0, images),
                     BackgroundColor = "#1F1F23",
                 };
-                button.Action = MapAction(a, byKey, result);
+                button.Action = mapper == null
+                    ? MapAction(a, byKey, result)
+                    : mapper(a, uuid => FindPage(byKey, uuid)?.Profile.Id, button);
                 if (button.Action == null)
                 {
                     var uuid = (string?)a["UUID"] ?? "";
@@ -501,6 +514,9 @@ namespace DroidDeck.Services
                 {
                     if (budget.Left <= 0 || ReadUpTo(entry, MaxImageBytes) is not { } bytes) continue;
                     // Um arquivo de poucos KB pode ter gigabytes depois de decodificado.
+                    if (IconPackImages.ReadRaster(bytes) is var (_, width, height)
+                        && (width > MaxImageDimension || height > MaxImageDimension))
+                        continue;
                     if (TooLarge(bytes)) continue;
                     var resized = Resize(bytes);
                     if (resized.Length > budget.Left) continue;
@@ -515,7 +531,6 @@ namespace DroidDeck.Services
             return null;
         }
 
-        /// <summary>Reduz para 144 px em PNG (as imagens da Elgato chegam a 288 px).</summary>
         // Le so o cabecalho, sem decodificar os pixels.
         private static bool TooLarge(byte[] bytes)
         {
@@ -525,6 +540,7 @@ namespace DroidDeck.Services
             return header.Width > MaxImageDimension || header.Height > MaxImageDimension;
         }
 
+        /// <summary>Reduz para 144 px em PNG (as imagens da Elgato chegam a 288 px).</summary>
         private static string Resize(byte[] bytes)
         {
             using var input = new MemoryStream(bytes);

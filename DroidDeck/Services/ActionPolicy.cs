@@ -17,7 +17,8 @@ namespace DroidDeck.Services
     /// entao vaza-la equivalia a entregar o PC.
     ///
     /// Requisicao HTTP e mensagem de rede (OSC, TCP, UDP) entram na mesma regra: saem do PC com
-    /// o acesso de rede dele, inclusive a servicos que so aceitam localhost.
+    /// o acesso de rede dele, inclusive a servicos que so aceitam localhost. Acao de plugin roda
+    /// codigo de terceiros no PC.
     ///
     /// Regra: acao privilegiada so nasce ou muda pelo proprio PC (configurador em
     /// localhost). Clientes remotos (o celular) continuam apertando esses botoes -- pelo id,
@@ -26,7 +27,7 @@ namespace DroidDeck.Services
     public static class ActionPolicy
     {
         private static readonly HashSet<string> PrivilegedTypes =
-            new(StringComparer.OrdinalIgnoreCase) { "launchapp", "launch_app", "activatewindow", "hotkey", "key", "keyboard_key", "send_key", "http", "script", "network" };
+            new(StringComparer.OrdinalIgnoreCase) { "launchapp", "launch_app", "activatewindow", "hotkey", "key", "keyboard_key", "send_key", "http", "script", "network", "plugin" };
 
         private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
@@ -67,7 +68,7 @@ namespace DroidDeck.Services
             try
             {
                 var steps = JsonSerializer.Deserialize<List<MultiStep>>(stepsJson, JsonOpts);
-                return steps != null && steps.Any(s => PrivilegedTypes.Contains(s.Type ?? ""));
+                return steps != null && steps.Any(s => PrivilegedTypes.Contains(s?.Type ?? ""));
             }
             catch (JsonException)
             {
@@ -133,8 +134,8 @@ namespace DroidDeck.Services
                     try
                     {
                         var steps = JsonSerializer.Deserialize<List<MultiStep>>(action.Parameters["steps"], JsonOpts)!;
-                        foreach (var step in steps.Where(s => PrivilegedTypes.Contains(s.Type ?? "")))
-                            Add(slot, step.Type, step.Parameters);
+                        foreach (var step in steps.Where(s => PrivilegedTypes.Contains(s?.Type ?? "")))
+                            Add(slot, step!.Type, step.Parameters);
                     }
                     catch (Exception ex) when (ex is JsonException or NullReferenceException)
                     {

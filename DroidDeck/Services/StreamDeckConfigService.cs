@@ -21,7 +21,30 @@ namespace DroidDeck.Services
 
         private readonly JsonSerializerOptions _jsonOptions;
 
-        public StreamDeckConfigService(ILogger<StreamDeckConfigService> logger)
+        // Os dois sao chamados de dentro do lock: quem assina so anota e volta, sem travar.
+
+        /// <summary>Um perfil foi gravado ou apagado.</summary>
+        public event Action? ProfilesChanged;
+
+        /// <summary>
+        /// Um botao vai ser copiado (id original, id da copia), antes de a copia ser gravada.
+        /// Para o que e guardado por botao fora do perfil.
+        /// </summary>
+        public event Action<string, string>? ButtonCopied;
+
+        /// <summary>A grade do deck mudou de tamanho.</summary>
+        public event Action? LayoutChanged;
+
+        private void Raise(Action raise)
+        {
+            try { raise(); }
+            catch (Exception ex) { _logger.LogError(ex, "A profile change handler failed"); }
+        }
+
+        public StreamDeckConfigService(ILogger<StreamDeckConfigService> logger) : this(logger, null) { }
+
+        /// <param name="directory">Os testes usam uma pasta so deles; null = a pasta de dados.</param>
+        internal StreamDeckConfigService(ILogger<StreamDeckConfigService> logger, string? directory)
         {
             _logger = logger;
             _jsonOptions = new JsonSerializerOptions
@@ -31,7 +54,7 @@ namespace DroidDeck.Services
                 PropertyNameCaseInsensitive = true
             };
 
-            var baseDir = AppPaths.RoamingDir;
+            var baseDir = directory ?? AppPaths.RoamingDir;
             _profilesDirectory = Path.Combine(baseDir, "Profiles");
             _layoutPath = Path.Combine(baseDir, "layout.json");
 
@@ -53,6 +76,7 @@ namespace DroidDeck.Services
         {
             lock (_lock)
             {
+                var (rows, columns) = (_layout.Rows, _layout.Columns);
                 _layout = new DeviceLayout
                 {
                     Rows = System.Math.Clamp(layout.Rows, 1, 20),
@@ -60,6 +84,8 @@ namespace DroidDeck.Services
                 };
                 try { File.WriteAllText(_layoutPath, JsonSerializer.Serialize(_layout, _jsonOptions)); }
                 catch (Exception ex) { _logger.LogError(ex, "Error saving layout"); }
+                // O celular regrava a mesma grade a cada conexao: so avisa quando muda.
+                if (rows != _layout.Rows || columns != _layout.Columns) Raise(() => LayoutChanged?.Invoke());
             }
         }
 
@@ -148,6 +174,7 @@ namespace DroidDeck.Services
                         _cache[index] = profile;
                     else
                         _cache.Add(profile);
+                    Raise(() => ProfilesChanged?.Invoke());
                 }
                 catch (Exception ex)
                 {
@@ -205,6 +232,7 @@ namespace DroidDeck.Services
                 copy.Row = row;
                 copy.Column = column;
                 target.Buttons.Add(copy);
+                if (!move) Raise(() => ButtonCopied?.Invoke(button.Id, copy.Id));
                 SaveProfile(target);
 
                 if (move)
@@ -242,6 +270,7 @@ namespace DroidDeck.Services
                     {
                         _cache.Remove(existing);
                     }
+                    Raise(() => ProfilesChanged?.Invoke());
                 }
                 catch (Exception ex)
                 {

@@ -116,11 +116,11 @@ namespace DroidDeck.Tests
     /// O TestServer nao tem IP remoto, entao as requisicoes contam como vindas de fora do PC
     /// -- exatamente o caso do celular. Nenhum destes testes grava perfil.
     /// </summary>
-    public class ActionPolicyEndpointTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class ActionPolicyEndpointTests : IClassFixture<ServerFactory>
     {
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public ActionPolicyEndpointTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public ActionPolicyEndpointTests(ServerFactory factory) => _factory = factory;
 
         private System.Net.Http.HttpClient Client()
         {

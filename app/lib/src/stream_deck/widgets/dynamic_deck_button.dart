@@ -1,6 +1,9 @@
 import 'package:droiddeck/src/stream_deck/widgets/deck_grid_button.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/plugins/plugin_dial.dart';
+import 'package:droiddeck/src/plugins/plugin_key.dart';
+import 'package:droiddeck/src/plugins/plugin_models.dart';
 import 'package:flutter/material.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 
@@ -46,18 +49,45 @@ class DynamicDeckButton extends StatelessWidget {
     }
     if (button.label?.trim().isNotEmpty ?? false) return null;
     if (button.action?.type == 'open_profile') return tr('Pasta');
+    // A tecla de plugin diz o título que o plugin mandou (ou o próprio nome).
+    if (isPluginAction(button.action)) return null;
     final schema = ActionCatalog.instance.find(button.action?.type);
     return schema?.title ?? tr('Botão');
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!isDialButton(button)) return _key(context);
+    // Um PC antigo não tem dials: o botão vale como uma tecla comum.
+    return Watch((context) {
+      bool? dials;
+      try {
+        dials = Injector.get<SignalRService>().plugins.dialsSupported.value;
+      } catch (_) {}
+      if (dials == false) return _key(context);
+      // Sem juntar a semântica: a tela e cada controle do dial são lidos separados.
+      return PluginFeedbackOverlay(
+        buttonId: button.id,
+        child: PluginDialButton(
+          button: button,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          live: liveKeys,
+        ),
+      );
+    });
+  }
+
+  Widget _key(BuildContext context) {
     // Junta o rótulo daqui com o estado (ligado/desligado) que o visual da tecla informa.
     return MergeSemantics(
       child: Semantics(
         button: true,
         label: _semanticLabel(),
-        child: _build(context),
+        // O ok/alerta de um plugin vale para qualquer gesto, em qualquer cara de botão.
+        child: usesPlugin(button)
+            ? PluginFeedbackOverlay(buttonId: button.id, child: _build(context))
+            : _build(context),
       ),
     );
   }

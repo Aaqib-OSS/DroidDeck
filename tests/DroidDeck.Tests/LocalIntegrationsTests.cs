@@ -385,13 +385,13 @@ namespace DroidDeck.Tests
 
     // ---- Schema e traducoes ----
 
-    public class LocalIntegrationsSchemaTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class LocalIntegrationsSchemaTests : IClassFixture<ServerFactory>
     {
         private static readonly string[] Types = { "voicemeeter", "keylight", "hue", "govee", "mqtt", "streamerbot", "vtubestudio" };
 
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public LocalIntegrationsSchemaTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public LocalIntegrationsSchemaTests(ServerFactory factory) => _factory = factory;
 
         private async Task<List<ActionSchema>> Schemas()
         {

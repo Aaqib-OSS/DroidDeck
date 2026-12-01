@@ -1,0 +1,16 @@
+{
+  "name": "droiddeck-streamdeck-counter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "3.0.6"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "29.0.3",
+    "@rollup/plugin-node-resolve": "16.0.3",
+    "rollup": "4.68.8"
+  }
+}

@@ -21,11 +21,11 @@ namespace DroidDeck.Tests
     /// Qualquer site abre localhost:4787/?import=..., e ali a importacao e "do proprio PC".
     /// Acao que executa codigo so entra se a pessoa mandar manter, sabendo quais sao.
     /// </summary>
-    public class ShareImportWarningTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class ShareImportWarningTests : IClassFixture<ServerFactory>
     {
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public ShareImportWarningTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public ShareImportWarningTests(ServerFactory factory) => _factory = factory;
 
         private static DeckProfile Sample() => new()
         {
@@ -76,6 +76,25 @@ namespace DroidDeck.Tests
         }
 
         [Fact]
+        public void AcaoDePlugin_SozinhaOuEmMultiAcao_EntraNoAvisoESai()
+        {
+            DeckAction Plugin() => new() { Type = "plugin", Parameters = { ["plugin"] = "com.exemplo.x", ["action"] = "com.exemplo.x.a" } };
+            var profile = new DeckProfile
+            {
+                Buttons =
+                {
+                    new DeckButton { Action = Plugin() },
+                    new DeckButton { Action = new DeckAction { Type = "multi", Parameters = { ["steps"] =
+                        "[null,{\"type\":\"plugin\",\"parameters\":{\"plugin\":\"com.exemplo.x\"}}]" } } },
+                },
+            };
+
+            Assert.Equal(new[] { "plugin", "plugin" }, ActionPolicy.DescribePrivileged(profile).Select(i => i.Type));
+            Assert.Equal(2, ActionPolicy.StripPrivileged(profile));
+            Assert.All(profile.Buttons, b => Assert.Null(b.Action));
+        }
+
+        [Fact]
         public void LinkComNulos_NaoQuebra()
         {
             var data = ProfileShare.Encode(new DeckProfile
@@ -91,7 +110,7 @@ namespace DroidDeck.Tests
         [Fact]
         public async Task NoPc_SemPedirParaManter_Tira()
         {
-            using var factory = FromThisPc();
+            await using var factory = FromThisPc();
             var client = Client(factory);
 
             var (saved, stripped) = await Import(client, new { data = ProfileShare.Encode(Sample()) });
@@ -105,7 +124,7 @@ namespace DroidDeck.Tests
         [Fact]
         public async Task NoPc_PedindoParaManter_Mantem()
         {
-            using var factory = FromThisPc();
+            await using var factory = FromThisPc();
             var client = Client(factory);
             // Sem o botao de informacao: salvo, o PC rodaria o comando sozinho no teste.
             var profile = Sample();
@@ -135,7 +154,7 @@ namespace DroidDeck.Tests
         [InlineData(false)]
         public async Task Previa_ListaSemGravar(bool noPc)
         {
-            using var local = FromThisPc();
+            await using var local = FromThisPc();
             var client = Client(noPc ? local : _factory);
             var before = (await client.GetFromJsonAsync<List<DeckProfile>>("/api/streamdeck/profiles"))!.Count;
 

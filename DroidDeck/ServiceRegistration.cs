@@ -1,6 +1,7 @@
 using DroidDeck.Actions;
 using DroidDeck.Actions.Providers;
 using DroidDeck.Integrations;
+using DroidDeck.Plugins;
 using DroidDeck.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,6 +34,8 @@ namespace DroidDeck
             services.AddHostedSingleton<ForegroundWatcher>();
             services.AddHostedSingleton<Lib.UsbBridge>();
             services.AddHostedSingleton<TriggerService>();
+            // Plugins do Stream Deck (experimental): sem o usuario ligar, nao faz nada.
+            services.AddHostedSingleton<PluginManager>();
             return services;
         }
 
@@ -75,6 +78,8 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, CompanionProvider>();
             services.AddSingleton<IActionProvider, MairlistProvider>();
             services.AddSingleton<IActionProvider, RadioDjProvider>();
+            services.AddSingleton<IActionProvider, PluginActionProvider>();
+            services.AddSingleton<PluginHoldService>();
             foreach (var clientOnly in ClientOnlyProvider.All())
                 services.AddSingleton(clientOnly);
             return services;

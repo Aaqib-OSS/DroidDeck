@@ -17,9 +17,14 @@ class DeckTile extends StatelessWidget {
     this.activeColor,
     this.onTap,
     this.onLongPress,
+    this.bleed = false,
   });
 
   final Widget child;
+
+  /// O conteúdo ocupa a tecla inteira, sem margem, cortado no formato dela (imagem de
+  /// tecla de um plugin). No estilo Moldura, ocupa a tela de dentro da moldura.
+  final bool bleed;
 
   /// Cor escolhida para o botão; nula usa a do tema.
   final Color? color;
@@ -68,6 +73,13 @@ class DeckTile extends StatelessWidget {
               ),
             ],
           ),
+          // A imagem cobre a cor de ativo: com ela, ligado vira um anel.
+          foregroundDecoration: bleed && active
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: on, width: 3),
+                )
+              : null,
           clipBehavior: Clip.antiAlias,
           child: _content(fg, const EdgeInsets.all(4)),
         );
@@ -89,7 +101,7 @@ class DeckTile extends StatelessWidget {
             border: Border.all(color: tint, width: 2),
           ),
           clipBehavior: Clip.antiAlias,
-          child: _content(fg, const EdgeInsets.all(4)),
+          child: _content(fg, const EdgeInsets.all(4), radius: 8),
         );
       case DeckTileStyle.frame:
         final tint = accent != null
@@ -100,20 +112,29 @@ class DeckTile extends StatelessWidget {
         tile = LayoutBuilder(
           builder: (context, c) {
             final side = math.min(c.maxWidth, c.maxHeight);
+            final painter = _FramePainter(
+              outline: deck.outline,
+              fill: active
+                  ? Color.alphaBlend(
+                      activeTint.withValues(alpha: 0.30),
+                      deck.tileColor,
+                    )
+                  : deck.tileColor,
+              innerStroke: active ? activeTint : deck.outline,
+              corner: active ? activeTint : tint,
+              radius: _FramePainter.outerRadius(side),
+            );
             return CustomPaint(
-              painter: _FramePainter(
-                outline: deck.outline,
-                fill: active
-                    ? Color.alphaBlend(
-                        activeTint.withValues(alpha: 0.30),
-                        deck.tileColor,
-                      )
-                    : deck.tileColor,
-                innerStroke: active ? activeTint : deck.outline,
-                corner: active ? activeTint : tint,
-                radius: _FramePainter.outerRadius(side),
-              ),
-              child: _content(fg, EdgeInsets.all(side * 0.12)),
+              painter: painter,
+              // Com a imagem na tela de dentro, o traço e o triângulo vão por cima dela.
+              foregroundPainter: bleed ? painter.over() : null,
+              child: bleed
+                  ? _content(
+                      fg,
+                      EdgeInsets.all(_FramePainter.innerInset(side)),
+                      clipper: _ScreenClipper(side),
+                    )
+                  : _content(fg, EdgeInsets.all(side * 0.12)),
             );
           },
         );
@@ -123,14 +144,32 @@ class DeckTile extends StatelessWidget {
     return _Pressable(onTap: onTap, onLongPress: onLongPress, child: tile);
   }
 
-  Widget _content(Color fg, EdgeInsets padding) {
+  Widget _content(
+    Color fg,
+    EdgeInsets padding, {
+    double radius = 0,
+    CustomClipper<Path>? clipper,
+  }) {
+    Widget content = Center(child: child);
+    if (bleed) {
+      content = SizedBox.expand(child: child);
+      if (clipper != null) {
+        content = ClipPath(clipper: clipper, child: content);
+      } else if (radius > 0) {
+        content = ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: content,
+        );
+      }
+    }
     return IconTheme.merge(
       data: IconThemeData(color: fg),
       child: DefaultTextStyle.merge(
         style: TextStyle(color: fg),
         child: Padding(
-          padding: padding,
-          child: Center(child: child),
+          // Em tela cheia só o estilo Moldura deixa margem (a da própria moldura).
+          padding: bleed && clipper == null ? EdgeInsets.zero : padding,
+          child: content,
         ),
       ),
     );
@@ -262,7 +301,47 @@ class _FramePainter extends CustomPainter {
     required this.innerStroke,
     required this.corner,
     required this.radius,
+    this.overContent = false,
   });
+
+  /// Só o que fica por cima de uma imagem: o traço da tela e o triângulo.
+  final bool overContent;
+
+  _FramePainter over() => _FramePainter(
+        outline: outline,
+        fill: fill,
+        innerStroke: innerStroke,
+        corner: corner,
+        radius: radius,
+        overContent: true,
+      );
+
+  static double innerStrokeWidth(double side) => math.max(2.0, side * 0.03);
+
+  /// Margem da tela de dentro (a que o traço grosso contorna).
+  static double innerInset(double side) =>
+      side * 0.08 + innerStrokeWidth(side) / 2;
+
+  /// A tela de dentro: cantos arredondados e o canto inferior direito chanfrado.
+  static Path screenPath(Rect inner, double side) {
+    final r = side * 0.08;
+    final c = side * 0.26; // chanfro
+    final l = inner.left,
+        top = inner.top,
+        right = inner.right,
+        b = inner.bottom;
+    return Path()
+      ..moveTo(l + r, top)
+      ..lineTo(right - r, top)
+      ..arcToPoint(Offset(right, top + r), radius: Radius.circular(r))
+      ..lineTo(right, b - c)
+      ..lineTo(right - c, b)
+      ..lineTo(l + r, b)
+      ..arcToPoint(Offset(l, b - r), radius: Radius.circular(r))
+      ..lineTo(l, top + r)
+      ..arcToPoint(Offset(l + r, top), radius: Radius.circular(r))
+      ..close();
+  }
 
   final Color outline;
   final Color fill;
@@ -279,37 +358,23 @@ class _FramePainter extends CustomPainter {
     final outer = Offset.zero & size;
     final ow = outerStroke(side);
 
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(outer.deflate(ow / 2), Radius.circular(radius)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ow
-        ..color = outline.withValues(alpha: 0.6),
-    );
+    if (!overContent) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(outer.deflate(ow / 2), Radius.circular(radius)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ow
+          ..color = outline.withValues(alpha: 0.6),
+      );
+    }
 
-    final iw = math.max(2.0, side * 0.03);
-    final inner = outer.deflate(side * 0.08 + iw / 2);
-    final r = side * 0.08;
-    final c = side * 0.26; // chanfro
+    final iw = innerStrokeWidth(side);
+    final inner = outer.deflate(innerInset(side));
     final t = side * 0.15; // triângulo
-    final l = inner.left,
-        top = inner.top,
-        right = inner.right,
-        b = inner.bottom;
+    final right = inner.right, b = inner.bottom;
+    final path = screenPath(inner, side);
 
-    final path = Path()
-      ..moveTo(l + r, top)
-      ..lineTo(right - r, top)
-      ..arcToPoint(Offset(right, top + r), radius: Radius.circular(r))
-      ..lineTo(right, b - c)
-      ..lineTo(right - c, b)
-      ..lineTo(l + r, b)
-      ..arcToPoint(Offset(l, b - r), radius: Radius.circular(r))
-      ..lineTo(l, top + r)
-      ..arcToPoint(Offset(l + r, top), radius: Radius.circular(r))
-      ..close();
-
-    canvas.drawPath(path, Paint()..color = fill);
+    if (!overContent) canvas.drawPath(path, Paint()..color = fill);
     // Brilho leve atrás do traço: dá o ar de tela iluminada.
     canvas.drawPath(
       path,
@@ -342,5 +407,21 @@ class _FramePainter extends CustomPainter {
       old.fill != fill ||
       old.innerStroke != innerStroke ||
       old.corner != corner ||
-      old.radius != radius;
+      old.radius != radius ||
+      old.overContent != overContent;
+}
+
+/// Corta a imagem no formato da tela de dentro da moldura.
+class _ScreenClipper extends CustomClipper<Path> {
+  _ScreenClipper(this.side);
+
+  /// Lado da tecla (a imagem é menor que ela: a margem já saiu).
+  final double side;
+
+  @override
+  Path getClip(Size size) =>
+      _FramePainter.screenPath(Offset.zero & size, side);
+
+  @override
+  bool shouldReclip(_ScreenClipper old) => old.side != side;
 }

@@ -17,12 +17,12 @@ namespace DroidDeck.Tests
     /// tratar o pedido como same-origin (sem Origin num GET) e a conexao e loopback; so o
     /// cabecalho Host ainda mostra o nome do site.
     /// </summary>
-    public class LocalKeyHostTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class LocalKeyHostTests : IClassFixture<ServerFactory>
     {
         private const string Route = "/api/pairing/local-key";
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public LocalKeyHostTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public LocalKeyHostTests(ServerFactory factory) => _factory = factory;
 
         [Theory]
         [InlineData("localhost")]
@@ -55,7 +55,7 @@ namespace DroidDeck.Tests
 
         private async Task<HttpResponseMessage> Ask(string host)
         {
-            using var factory = _factory.WithWebHostBuilder(b =>
+            await using var factory = _factory.WithWebHostBuilder(b =>
                 b.ConfigureServices(s => s.AddSingleton<IStartupFilter, FromThisPc>()));
             var request = new HttpRequestMessage(HttpMethod.Get, Route);
             request.Headers.Host = host;

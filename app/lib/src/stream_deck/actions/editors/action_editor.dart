@@ -1,4 +1,5 @@
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/plugins/plugin_inspector_dialog.dart';
 import 'package:droiddeck/src/stream_deck/actions/editors/discord_action_editor.dart';
 import 'package:droiddeck/src/stream_deck/actions/editors/mixer_action_editor.dart';
 import 'package:droiddeck/src/stream_deck/actions/editors/multi_action_editor.dart';
@@ -27,6 +28,13 @@ class ActionEditorArgs {
 
   final List<DeckProfile> profiles;
 
+  /// A ação de plugin que o botão já tem salva neste gesto (a tela de configuração do
+  /// plugin só abre para um botão salvo).
+  final SavedPluginAction? savedPlugin;
+
+  /// O gesto como está salvo no PC (passos de plugin e o teste de segurar).
+  final SavedSlot? savedSlot;
+
   const ActionEditorArgs({
     required this.initial,
     required this.onChanged,
@@ -34,6 +42,8 @@ class ActionEditorArgs {
     required this.suggestIcon,
     required this.remote,
     this.profiles = const [],
+    this.savedPlugin,
+    this.savedSlot,
   });
 }
 

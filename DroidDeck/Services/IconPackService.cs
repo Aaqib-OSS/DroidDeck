@@ -149,7 +149,9 @@ namespace DroidDeck.Services
                 var staging = Path.Combine(_directory, $".staging-{Guid.NewGuid():N}");
                 try
                 {
-                    CheckDirectoryOfZip(stream);
+                    ZipGuard.CheckDirectory(stream, _limits.Entries, NotAPack,
+                        () => new LocalizedException("O pacote tem arquivos demais (máximo de {max}).", ("max", _limits.Entries)),
+                        Protected);
                     stream.Position = 0;
                     using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
                     var pack = Extract(zip, staging);
@@ -178,66 +180,6 @@ namespace DroidDeck.Services
 
         private static LocalizedException Protected() => new(
             "Este pacote de ícones é protegido (criptografado). O DroidDeck não abre pacotes protegidos.");
-
-        /// <summary>
-        /// Le o indice do zip antes do ZipArchive, que carregaria na memoria quantas entradas
-        /// viessem, e reconhece entradas criptografadas (que ele nao informa).
-        /// </summary>
-        private void CheckDirectoryOfZip(Stream stream)
-        {
-            var head = new byte[4];
-            stream.Position = 0;
-            if (stream.ReadAtLeast(head, 4, throwOnEndOfStream: false) < 4 ||
-                !head.AsSpan().SequenceEqual(new byte[] { 0x50, 0x4B, 0x03, 0x04 }))
-                throw NotAPack();
-
-            // O registro final fica no fim, antes de um comentario de ate 64 KB.
-            var tail = new byte[(int)Math.Min(stream.Length, 65_557)];
-            var tailStart = stream.Length - tail.Length;
-            stream.Position = tailStart;
-            stream.ReadExactly(tail);
-            var end = -1;
-            for (var i = tail.Length - 22; i >= 0 && end < 0; i--)
-                if (BitConverter.ToUInt32(tail, i) == 0x06054B50) end = i;
-            if (end < 0) throw NotAPack();
-
-            long offset = BitConverter.ToUInt32(tail, end + 16);
-            if (offset == uint.MaxValue || BitConverter.ToUInt16(tail, end + 10) == ushort.MaxValue)
-            {
-                // Zip64: o localizador vem logo antes e aponta para o registro com o indice.
-                var locator = new byte[20];
-                var locatorAt = tailStart + end - 20;
-                if (locatorAt < 0) throw NotAPack();
-                stream.Position = locatorAt;
-                stream.ReadExactly(locator);
-                if (BitConverter.ToUInt32(locator, 0) != 0x07064B50) throw NotAPack();
-                var recordAt = BitConverter.ToInt64(locator, 8);
-                var record = new byte[56];
-                if (recordAt < 0 || recordAt > stream.Length - record.Length) throw NotAPack();
-                stream.Position = recordAt;
-                stream.ReadExactly(record);
-                if (BitConverter.ToUInt32(record, 0) != 0x06064B50) throw NotAPack();
-                offset = BitConverter.ToInt64(record, 48);
-            }
-            if (offset < 0 || offset >= stream.Length) throw NotAPack();
-
-            // Como o ZipArchive: le registro por registro enquanto a assinatura bater.
-            var header = new byte[46];
-            var count = 0;
-            stream.Position = offset;
-            while (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length &&
-                   BitConverter.ToUInt32(header, 0) == 0x02014B50)
-            {
-                if (++count > _limits.Entries)
-                    throw new LocalizedException("O pacote tem arquivos demais (máximo de {max}).", ("max", _limits.Entries));
-                var flags = BitConverter.ToUInt16(header, 8);
-                var method = BitConverter.ToUInt16(header, 10);
-                // Bit 0: criptografada. Metodo 99: AES.
-                if ((flags & 1) != 0 || method == 99) throw Protected();
-                stream.Position += BitConverter.ToUInt16(header, 28) + BitConverter.ToUInt16(header, 30) +
-                                   BitConverter.ToUInt16(header, 32);
-            }
-        }
 
         /// <summary>Conta o que sai do zip: o tamanho declarado no cabecalho nao vale nada.</summary>
         private sealed class Budget

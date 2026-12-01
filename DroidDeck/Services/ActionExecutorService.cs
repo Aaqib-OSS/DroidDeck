@@ -42,7 +42,7 @@ namespace DroidDeck.Services
             type != null && _byType.TryGetValue(type, out var p) ? p : null;
 
         /// <summary>Schema de todos os tipos, com os campos derivados preenchidos.</summary>
-        public List<ActionSchema> DescribeAll() => _providers.Select(p =>
+        public List<ActionSchema> DescribeAll() => _providers.Where(p => p.Listed).Select(p =>
         {
             var schema = p.Describe();
             schema.Type = p.Type;
@@ -52,7 +52,10 @@ namespace DroidDeck.Services
         }).ToList();
 
         /// <param name="buttonId">Botao que disparou a acao (nulo em /execute avulso).</param>
-        public async Task ExecuteActionAsync(DeckAction action, string? buttonId = null)
+        public Task ExecuteActionAsync(DeckAction action, string? buttonId = null) =>
+            ExecuteAsync(action, buttonId, null);
+
+        private async Task ExecuteAsync(DeckAction action, string? buttonId, StepOrigin? step)
         {
             var provider = Find(action.Type);
             if (provider == null)
@@ -64,7 +67,7 @@ namespace DroidDeck.Services
             try
             {
                 _logger.LogInformation("Executing action type: {Type}", action.Type);
-                await provider.ExecuteAsync(new ActionContext(action, buttonId, ExecuteActionAsync));
+                await provider.ExecuteAsync(new ActionContext(action, buttonId, ExecuteActionAsync, step, ExecuteAsync));
             }
             catch (Exception ex)
             {

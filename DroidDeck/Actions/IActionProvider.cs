@@ -25,6 +25,9 @@ namespace DroidDeck.Actions
 
         ActionSchema Describe();
 
+        /// <summary>False esconde o tipo do editor (um recurso desligado). Executar continua valendo.</summary>
+        bool Listed => true;
+
         Task ExecuteAsync(ActionContext context);
     }
 
@@ -37,17 +40,27 @@ namespace DroidDeck.Actions
         object GetState();
     }
 
+    /// <summary>De que multi-acao um passo veio, e em que posicao.</summary>
+    public sealed record StepOrigin(DeckAction Multi, int Index);
+
     /// <summary>Uma execucao: a acao, o botao que a disparou (se houver) e utilitarios.</summary>
     public class ActionContext
     {
-        public ActionContext(DeckAction action, string? buttonId, Func<DeckAction, string?, Task> execute)
+        public ActionContext(DeckAction action, string? buttonId, Func<DeckAction, string?, Task> execute,
+            StepOrigin? step = null, Func<DeckAction, string?, StepOrigin, Task>? executeStep = null)
         {
             Action = action;
             ButtonId = buttonId;
             _execute = execute;
+            Step = step;
+            _executeStep = executeStep;
         }
 
         private readonly Func<DeckAction, string?, Task> _execute;
+        private readonly Func<DeckAction, string?, StepOrigin, Task>? _executeStep;
+
+        /// <summary>Preenchido quando a acao e um passo de multi-acao.</summary>
+        public StepOrigin? Step { get; }
 
         public DeckAction Action { get; }
 
@@ -68,7 +81,12 @@ namespace DroidDeck.Actions
         public double Number(string key, double fallback) =>
             double.TryParse(Get(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : fallback;
 
-        /// <summary>Executa outra acao (multi-acao). O botao de origem e preservado.</summary>
+        /// <summary>Executa outra acao. O botao de origem e preservado.</summary>
         public Task ExecuteAsync(DeckAction action) => _execute(action, ButtonId);
+
+        /// <summary>Executa o passo <paramref name="index"/> desta multi-acao.</summary>
+        public Task ExecuteStepAsync(DeckAction action, int index) => _executeStep != null
+            ? _executeStep(action, ButtonId, new StepOrigin(Action, index))
+            : _execute(action, ButtonId);
     }
 }

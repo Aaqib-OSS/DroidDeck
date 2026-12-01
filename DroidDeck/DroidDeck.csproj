@@ -32,6 +32,13 @@
     <EmbeddedResource Include="droiddeck.ico" LogicalName="DroidDeck.droiddeck.ico" />
     <!-- Um arquivo por idioma, os mesmos do app: o PC acha os idiomas por eles. -->
     <EmbeddedResource Include="..\app\assets\i18n\*.json" LogicalName="i18n.%(Filename).json" />
+    <!-- Copia da sdpi-components para as telas dos plugins (ver PluginInspectorLibraries). -->
+    <EmbeddedResource Include="Plugins\Vendor\sdpi-components.js" LogicalName="DroidDeck.vendor.sdpi-components.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- As licencas do que vem embutido precisam ir junto no que se distribui. -->
+    <None Include="Plugins\Vendor\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

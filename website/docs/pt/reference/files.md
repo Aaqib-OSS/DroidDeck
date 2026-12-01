@@ -34,6 +34,9 @@
 | `mairlist.json`, `radiodj.json` | Endereço, usuário e senha do mAirList; endereço e senha do plugin REST Server do RadioDJ. |
 | `usb.json` | Se a [conexão USB](../getting-started/browser-usb.md#usb) está ligada (`Enabled`). Sem o arquivo, ela só fica ligada quando um `adb` do Android SDK é encontrado. |
 | `platform-tools\` | As platform-tools do Google (`adb`), quando o DroidDeck as baixou para a conexão USB. Pode apagar com o DroidDeck fechado; ligar a conexão USB de novo baixa outra vez. |
+| `plugins.json` | [Plugins](api.md#plugins) experimentais: se o recurso está ligado (desligado sem o arquivo) e quais plugins estão desligados. |
+| `Plugins\<id>.sdPlugin\` | Experimental: os arquivos de cada plugin instalado. O plugin grava aqui (a pasta `logs\` dele). |
+| `PluginData\<id>.json` | Experimental: as configurações do plugin (globais e por botão, com os [recursos](../guide/plugins.md#resources)), que podem ter tokens de contas, e quais [perfis dele](../guide/plugins.md#bundled-profiles) foram instalados. Cifrado; não entra no backup. Apagado ao desinstalar o plugin. |
 | `scripts\` | [Scripts](../guide/actions.md#script) escritos num botão, salvos como arquivo para rodar (um por conteúdo). Pode apagar; eles são recriados. |
 
 **`%LocalAppData%\DroidDeck.log`** — o arquivo de log.
@@ -45,7 +48,8 @@ As atualizações substituem esta pasta; seus dados ficam nas pastas acima e sã
     `apikey` e os arquivos das integrações (`discord.json`, `obs.json`, `tuya.json`,
     `homeassistant.json`, `spotify.json`, `twitch.json`, `youtube.json`, `hue.json`, `mqtt.json`,
     `streamerbot.json`, `vmix.json`, `companion.json`, `mairlist.json`, `radiodj.json`, `vtubestudio.json`) são cifrados com a DPAPI do Windows e só podem
-    ser lidos pela sua conta do Windows neste PC. Arquivos de versões antigas, em texto puro, são
+    ser lidos pela sua conta do Windows neste PC. Os arquivos experimentais
+    `PluginData\*.json` são cifrados do mesmo jeito. Arquivos de versões antigas, em texto puro, são
     cifrados automaticamente na primeira leitura. Para editar um deles à mão (ex.: o `ClientId` da
     Tuya), salve-o como JSON puro; o DroidDeck cifra de novo na próxima inicialização.
 

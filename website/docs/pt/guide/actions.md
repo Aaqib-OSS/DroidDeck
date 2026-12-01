@@ -216,9 +216,10 @@ ativo**) abre os pacotes instalados no PC: escolha um pacote, busque por nome ou
   de usar um pacote e antes de compartilhar um backup que leve os ícones dele.
 
 !!! warning "Pacotes comprados ou baixados no Elgato Marketplace"
-    O DroidDeck não garante que pacotes do Elgato Marketplace funcionem, e a licença deles pode não
-    permitir o uso dos ícones fora do software da Elgato. Leia os termos de cada pacote. O DroidDeck
-    não abre nem descriptografa pacotes protegidos.
+    Pacotes do Elgato Marketplace **não têm suporte**, mesmo os grátis: os
+    [termos de uso da Elgato](https://www.elgato.com/us/en/s/terms-of-use) restringem o uso do
+    conteúdo do serviço dela em outros aplicativos. Use pacotes distribuídos fora dele e siga a
+    licença de cada um. O DroidDeck não abre nem descriptografa pacotes protegidos.
 
 ### O que o pacote precisa ter
 

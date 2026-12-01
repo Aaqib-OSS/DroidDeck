@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:droiddeck/core/core.dart';
 import 'package:droiddeck/src/connection/usb_route.dart';
+import 'package:droiddeck/src/plugins/plugin_look_store.dart';
+import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 import 'package:signalr_netcore/iretry_policy.dart';
@@ -133,8 +135,16 @@ class SignalRService {
   // ReceiveTuyaDeviceState e é fundida aqui, pra não repassar a lista inteira a cada clique.
   final tuyaState = signal<Map<String, dynamic>>({'paired': false, 'devices': []});
 
+  /// Visual ao vivo das teclas de plugin (experimental). Fica fora de [actionStates]: um
+  /// signal por botão, porque uma tecla pode mudar várias vezes por segundo.
+  final plugins = PluginLookStore();
+
   // Perfil do app em foco no PC ({profileId, app}); profileId nulo = app sem perfil.
   final autoProfile = signal<Map<String, dynamic>>({});
+
+  /// switchToProfile de um plugin ({plugin, profileId}; profileId nulo = voltar). Um mapa novo
+  /// a cada aviso.
+  final pluginProfile = signal<Map<String, dynamic>>({});
 
   // Estado dos demais provedores de ação (timers...), por evento SignalR. Os eventos
   // vêm do schema (stateEvent) e são assinados sob demanda via [listenState].
@@ -146,6 +156,22 @@ class SignalRService {
     'ReceiveNowPlaying',
   };
 
+  /// Eventos de estado com tratamento próprio (não passam por [actionStates]).
+  static const ownStateEvents = {
+    'ReceiveObsState',
+    'ReceiveDiscordState',
+    'ReceiveTuyaState',
+    'ReceivePluginState',
+  };
+
+  /// Os plugins foram ligados ou desligados (ou o PC acabou de dizer como estão): o tipo
+  /// "plugin" entra ou sai do catálogo de ações.
+  void _applyPluginState(Object? state) {
+    plugins.applyState(state);
+    final enabled = plugins.enabled.peek();
+    if (enabled != null) ActionCatalog.instance.syncPlugins(enabled);
+  }
+
   /// Assina um evento de estado de provedor. Idempotente; vale também depois de
   /// reconectar (init re-registra tudo).
   void listenState(String event) {
@@ -155,10 +181,7 @@ class SignalRService {
 
   void _registerStateHandler(String event) {
     // Os eventos que já têm signal próprio continuam nele.
-    if (const {'ReceiveObsState', 'ReceiveDiscordState', 'ReceiveTuyaState'}
-        .contains(event)) {
-      return;
-    }
+    if (ownStateEvents.contains(event)) return;
     _hubConnection?.on(event, (arguments) {
       if (arguments == null || arguments.isEmpty) return;
       try {
@@ -224,6 +247,7 @@ class SignalRService {
       // morta precisa sair da frente antes da nova tentativa.
       final dead = _hubConnection;
       _hubConnection = null;
+      plugins.clear();
       try {
         await dead?.stop();
       } catch (_) {
@@ -246,6 +270,7 @@ class SignalRService {
     try {
       await conn?.stop();
     } catch (_) {}
+    plugins.clear();
   }
 
   /// Mascara o access_token da URL para log/exibição (a chave é um segredo).
@@ -481,6 +506,13 @@ class SignalRService {
       _registerStateHandler(event);
     }
 
+    // Teclas de plugin: o estado inteiro (ao conectar), uma tecla, ou um ok/alerta.
+    _onPluginEvent('ReceivePluginState', _applyPluginState);
+    _onPluginEvent('ReceivePluginLook', plugins.applyLook);
+    _onPluginEvent('ReceivePluginFeedback', plugins.applyFeedback);
+    _onPluginEvent('ReceivePluginProfile',
+        (value) => pluginProfile.value = Map<String, dynamic>.from(value as Map));
+
     _hubConnection?.on('ReceiveAutoProfile', (arguments) {
       if (arguments == null || arguments.isEmpty) return;
       try {
@@ -491,6 +523,7 @@ class SignalRService {
     });
 
     _hubConnection?.onclose(({error}) {
+      plugins.clear();
       connectionStatus.value = "Disconnected: $error";
       // Cai aqui quando o servidor fecha a conexao ou o reconnect automatico
       // desiste. Sem reagendar, o estado ao vivo nunca mais voltava.
@@ -498,6 +531,8 @@ class SignalRService {
     });
 
     _hubConnection?.onreconnecting(({error}) {
+      // Ao voltar, o PC manda o estado inteiro de novo.
+      plugins.clear();
       connectionStatus.value = "Reconnecting...";
     });
 
@@ -524,6 +559,17 @@ class SignalRService {
     }
   }
 
+  void _onPluginEvent(String event, void Function(Object?) apply) {
+    _hubConnection?.on(event, (arguments) {
+      if (arguments == null || arguments.isEmpty) return;
+      try {
+        apply(arguments[0]);
+      } catch (e) {
+        _logger.warning('Error parsing $event: $e');
+      }
+    });
+  }
+
   Future<void> _syncThemes() => ThemeController.instance
       .syncInstalled(() => Injector.get<DroidDeckClient>().getThemes());
 
@@ -545,6 +591,24 @@ class SignalRService {
   /// Solta a tecla do [holdKey]. Se a conexão cair antes, o PC solta sozinho.
   bool releaseKey(String buttonId) => _invokeKey("ReleaseKey", buttonId);
 
+  /// Botão de plugin segurado: o PC manda keyDown agora (a ação é a salva no botão).
+  /// Falso sem conexão com o hub. Só chamar quando o PC disse que sabe segurar.
+  bool holdPlugin(String buttonId) => _invokeKey("HoldPlugin", buttonId);
+
+  /// O dedo continua na tecla do [holdPlugin].
+  bool keepPlugin(String buttonId) => _invokeKey("KeepPlugin", buttonId);
+
+  /// Solta a tecla do [holdPlugin]. Se a conexão cair antes, o PC solta sozinho.
+  bool releasePlugin(String buttonId) => _invokeKey("ReleasePlugin", buttonId);
+
+  /// Gira o dial de um botão de plugin (positivo = sentido horário). Apertar o dial é o
+  /// [holdPlugin] e o [releasePlugin].
+  bool rotatePlugin(String buttonId, int ticks) => _invoke("RotatePlugin", [buttonId, ticks]);
+
+  /// Toque na tela do dial, na posição (0 a 200, 0 a 100).
+  bool touchPlugin(String buttonId, int x, int y, bool hold) =>
+      _invoke("TouchPlugin", [buttonId, x, y, hold]);
+
   /// Tecla da superfície do Companion. Se a conexão cair, o PC solta sozinho.
   void companionKey(int key, bool pressed) {
     final conn = _hubConnection;
@@ -555,11 +619,13 @@ class SignalRService {
     });
   }
 
-  bool _invokeKey(String method, String buttonId) {
+  bool _invokeKey(String method, String buttonId) => _invoke(method, [buttonId]);
+
+  bool _invoke(String method, List<Object> args) {
     final conn = _hubConnection;
     if (conn == null || conn.state != HubConnectionState.Connected) return false;
     // Sem await: a ordem aperta/solta é a do envio, e o dedo não espera a resposta.
-    conn.invoke(method, args: [buttonId]).catchError((e) {
+    conn.invoke(method, args: args).catchError((e) {
       _logger.warning("Error invoking $method: $e");
       return null;
     });
@@ -582,6 +648,8 @@ class SignalRService {
         await conn.stop();
       } catch (_) {}
     }
+    // Outro PC: o que estava nas teclas era do anterior.
+    plugins.clear();
     await init(baseUrl, apiKey: apiKey);
   }
 }

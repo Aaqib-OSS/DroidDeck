@@ -214,9 +214,10 @@ opens the packs installed on the PC: pick a pack, search by name or tag, and tap
   before using a pack, and before sharing a backup that holds its icons.
 
 !!! warning "Packs bought or downloaded from Elgato Marketplace"
-    DroidDeck doesn't promise that Elgato Marketplace packs work, and their license may not allow
-    using the icons outside Elgato's software. Read the terms of each pack. DroidDeck doesn't open or
-    decrypt protected packs.
+    Elgato Marketplace packs **aren't supported**, even free ones: Elgato's
+    [terms of use](https://www.elgato.com/us/en/s/terms-of-use) restrict using content from its
+    service in other applications. Use packs distributed outside it and follow each one's license.
+    DroidDeck doesn't open or decrypt protected packs.
 
 ### What a pack must contain
 

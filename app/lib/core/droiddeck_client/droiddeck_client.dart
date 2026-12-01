@@ -394,6 +394,15 @@ class DroidDeckClient {
     await _dio.delete('/api/themes/$id');
   }
 
+  /// Instala (ou atualiza) um .streamDeckPlugin no PC. Só pelo configurador, no próprio
+  /// PC. Devolve o plugin instalado.
+  Future<Map<String, dynamic>> installPlugin(List<int> bytes) async {
+    final response = await _dio.post('/api/plugins',
+        data: Uint8List.fromList(bytes),
+        options: Options(contentType: 'application/octet-stream'));
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   /// Pacotes de ícones instalados no PC. PCs de versões sem pacotes respondem 404 (lança).
   Future<List<Object?>> getIconPacks() async {
     final response = await _dio.get('/api/iconpacks');

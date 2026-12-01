@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/plugins/plugin_action_editor.dart';
+import 'package:droiddeck/src/plugins/plugin_inspector_dialog.dart';
+import 'package:droiddeck/src/plugins/plugin_models.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_schema.dart';
 import 'package:droiddeck/src/stream_deck/actions/editors/action_editor.dart';
@@ -27,6 +30,12 @@ class ActionPicker extends StatefulWidget {
   /// Rótulo do seletor; null = "Ação".
   final String? label;
 
+  /// A ação de plugin salva neste gesto (ver [ActionEditorArgs.savedPlugin]).
+  final SavedPluginAction? savedPlugin;
+
+  /// O gesto como está salvo (ver [ActionEditorArgs.savedSlot]).
+  final SavedSlot? savedSlot;
+
   const ActionPicker({
     super.key,
     required this.initial,
@@ -36,6 +45,8 @@ class ActionPicker extends StatefulWidget {
     required this.suggestIcon,
     this.profiles = const [],
     this.label,
+    this.savedPlugin,
+    this.savedSlot,
   });
 
   /// Abrir app, atalho, ativar janela e HTTP executam código (ou acessam a rede) a
@@ -52,6 +63,8 @@ class ActionPicker extends StatefulWidget {
     'activatewindow',
     'http',
     'script',
+    // Com os plugins desligados no PC o tipo sai do catálogo, mas continua privilegiado.
+    'plugin',
   };
 
   static bool isPrivilegedType(String type) =>
@@ -139,7 +152,10 @@ class _ActionPickerState extends State<ActionPicker> {
     final scheme = Theme.of(context).colorScheme;
     final title = _type == 'none'
         ? tr('Nenhuma')
-        : (schema?.title ?? tr('{type} (desconhecido)', {'type': _type}));
+        : (schema?.title ??
+            (_type == pluginActionType
+                ? _catalog.titleOf(_type)
+                : tr('{type} (desconhecido)', {'type': _type})));
     return Semantics(
       button: true,
       label: '${widget.label ?? tr('Ação')}: $title',
@@ -155,7 +171,10 @@ class _ActionPickerState extends State<ActionPicker> {
           ),
           child: Row(
             children: [
-              Icon(schema?.iconData ?? Icons.block, size: 20,
+              Icon(
+                  schema?.iconData ??
+                      (_type == pluginActionType ? Icons.extension : Icons.block),
+                  size: 20,
                   color: _type == 'none' ? scheme.onSurfaceVariant : scheme.primary),
               const SizedBox(width: 10),
               Expanded(child: Text(title, overflow: TextOverflow.ellipsis)),
@@ -177,18 +196,19 @@ class _ActionPickerState extends State<ActionPicker> {
   /// Campos do tipo escolhido: tela própria ou formulário gerado pelo schema.
   Widget _editor() {
     final schema = _catalog.find(_type);
+    // O tipo "plugin" tem tela própria mesmo quando os plugins estão desligados no PC
+    // (fora do catálogo): ela diz isso e mantém o que está salvo.
+    if (!_locked && _type == pluginActionType) {
+      return PluginActionEditor(
+        key: const ValueKey('editor_plugin'),
+        args: _editorArgs(),
+      );
+    }
     if (_locked || schema == null) return const SizedBox.shrink();
 
     // A chave pelo tipo recria o editor (e o estado dele) ao trocar de tipo.
     final key = ValueKey('editor_${schema.type}');
-    final args = ActionEditorArgs(
-      initial: _params,
-      onChanged: _setParams,
-      suggestLabel: widget.suggestLabel,
-      suggestIcon: widget.suggestIcon,
-      remote: widget.remote,
-      profiles: widget.profiles,
-    );
+    final args = _editorArgs();
 
     final custom = schema.editor != null
         ? buildCustomActionEditor(schema.editor!, args)
@@ -208,6 +228,17 @@ class _ActionPickerState extends State<ActionPicker> {
     );
   }
 
+  ActionEditorArgs _editorArgs() => ActionEditorArgs(
+        initial: _params,
+        onChanged: _setParams,
+        suggestLabel: widget.suggestLabel,
+        suggestIcon: widget.suggestIcon,
+        remote: widget.remote,
+        profiles: widget.profiles,
+        savedPlugin: widget.savedPlugin,
+        savedSlot: widget.savedSlot,
+      );
+
   /// Aviso no lugar dos campos de uma ação que só pode mudar no PC.
   Widget _lockedNotice() {
     final a = widget.initial!;
@@ -223,8 +254,15 @@ class _ActionPickerState extends State<ActionPicker> {
       case 'multi':
         summary = tr('Multi-ação');
       default:
-        summary = _catalog.find(a.type)?.title ?? a.type;
+        summary = _catalog.titleOf(a.type);
     }
+    final String explanation = a.type == pluginActionType
+        ? tr('Ações de plugin só são criadas ou trocadas no editor do PC. O botão continua '
+            'funcionando; aqui você pode mudar o nome, o ícone e as cores.')
+        : tr('Ações que abrem programas, enviam atalhos, rodam scripts ou fazem '
+            'requisições só mudam no editor do PC: clique no ícone do DroidDeck '
+            'na bandeja → "Abrir no navegador". Aqui você pode mudar o nome, o '
+            'ícone e as cores.');
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -244,12 +282,7 @@ class _ActionPickerState extends State<ActionPicker> {
                 Text(summary,
                     style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text(
-                  tr('Ações que abrem programas, enviam atalhos, rodam scripts ou fazem '
-                      'requisições só mudam no editor do PC: clique no ícone do DroidDeck '
-                      'na bandeja → "Abrir no navegador". Aqui você pode mudar o nome, o '
-                      'ícone e as cores.'),
-                ),
+                Text(explanation),
               ],
             ),
           ),

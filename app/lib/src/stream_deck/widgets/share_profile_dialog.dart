@@ -194,6 +194,7 @@ class _ImportSharedDialogState extends State<ImportSharedDialog> {
         'http' => tr('Requisição HTTP'),
         'script' => tr('Script'),
         'network' => tr('Mensagem de rede'),
+        'plugin' => tr('Ação de plugin'),
         'command' => tr('Comando que roda sozinho'),
         'url' => tr('Endereço consultado sozinho'),
         _ => type,

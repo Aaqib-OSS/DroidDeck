@@ -1257,13 +1257,13 @@ namespace DroidDeck.Tests
 
     // ---- Schema e traducoes ----
 
-    public class StudioSchemaTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class StudioSchemaTests : IClassFixture<ServerFactory>
     {
         private static readonly string[] Types = { "network", "tally", "vmix", "companion", "mairlist", "radiodj" };
 
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public StudioSchemaTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public StudioSchemaTests(ServerFactory factory) => _factory = factory;
 
         private async Task<List<ActionSchema>> Schemas()
         {

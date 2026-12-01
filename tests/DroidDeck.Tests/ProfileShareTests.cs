@@ -56,11 +56,11 @@ namespace DroidDeck.Tests
             Assert.Throws<InvalidDataException>(() => ProfileShare.Decode(data));
     }
 
-    public class ProfileShareEndpointTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class ProfileShareEndpointTests : IClassFixture<ServerFactory>
     {
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public ProfileShareEndpointTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public ProfileShareEndpointTests(ServerFactory factory) => _factory = factory;
 
         [Fact]
         public async Task ImportarDeFora_TiraOAtalho()

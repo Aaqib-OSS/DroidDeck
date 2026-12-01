@@ -149,7 +149,7 @@ namespace DroidDeck.Tests
             Assert.Equal(english, L.IsEnglish(header));
     }
 
-    public class LocalizedSchemaEndpointTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class LocalizedSchemaEndpointTests : IClassFixture<ServerFactory>
     {
         // Nomes proprios: iguais nos dois idiomas.
         private static readonly HashSet<string> SameInEnglish = new()
@@ -175,7 +175,7 @@ namespace DroidDeck.Tests
 
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public LocalizedSchemaEndpointTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public LocalizedSchemaEndpointTests(ServerFactory factory) => _factory = factory;
 
         private async Task<List<ActionSchema>> Schema(string language)
         {

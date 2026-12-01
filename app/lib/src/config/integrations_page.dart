@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import 'account_integration_page.dart';
 import 'discord_settings_page.dart';
 import 'obs_settings_page.dart';
+import 'plugins_page.dart';
 import 'soundboard_settings_page.dart';
 import 'tuya_settings_page.dart';
 
 /// Lista de todas as integrações, com o atalho para a tela de cada uma.
 class IntegrationsPage extends StatelessWidget {
-  const IntegrationsPage({super.key});
+  /// Os testes forçam; no app vale [WebMode.configurator].
+  final bool? configurator;
+
+  const IntegrationsPage({super.key, this.configurator});
 
   /// Tela de configuração pela chave usada no schema (`settings`).
   static Widget? pageFor(String? key) => switch (key) {
@@ -55,12 +59,15 @@ class IntegrationsPage extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => const _IntegrationList();
+  Widget build(BuildContext context) =>
+      _IntegrationList(configurator: configurator ?? WebMode.configurator);
 }
 
 /// A lista, com quem está conectado (GET /api/integrations). Recarrega ao voltar de uma tela.
 class _IntegrationList extends StatefulWidget {
-  const _IntegrationList();
+  final bool configurator;
+
+  const _IntegrationList({required this.configurator});
 
   @override
   State<_IntegrationList> createState() => _IntegrationListState();
@@ -116,6 +123,23 @@ class _IntegrationListState extends State<_IntegrationList> {
                         MaterialPageRoute(builder: (_) => IntegrationsPage.pageFor(key)!));
                     _load();
                   },
+                ),
+              // Recolhido e no fim: plugins são para quem procura, e só existem no PC.
+              if (widget.configurator)
+                ExpansionTile(
+                  leading: const Icon(Icons.science_outlined),
+                  title: Text(tr('Avançado')),
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.widgets_outlined),
+                      title: Text(tr('Plugins (experimental)')),
+                      subtitle: Text(tr('Roda programas de terceiros no PC. Sem garantia de '
+                          'que funcionem.')),
+                      trailing: Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => const PluginsPage())),
+                    ),
+                  ],
                 ),
             ],
           ),

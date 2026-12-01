@@ -10,11 +10,11 @@ namespace DroidDeck.Tests
     /// No localhost o configurador recebe a chave sozinho: dentro de um iframe de outro site
     /// ele funcionaria inteiro, e cliques "emprestados" criariam botoes privilegiados.
     /// </summary>
-    public class FrameProtectionTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class FrameProtectionTests : IClassFixture<ServerFactory>
     {
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public FrameProtectionTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public FrameProtectionTests(ServerFactory factory) => _factory = factory;
 
         private async Task<HttpResponseMessage> Get(string url) => await _factory.CreateClient().GetAsync(url);
 

@@ -34,6 +34,9 @@
 | `mairlist.json`, `radiodj.json` | mAirList address, username and password; RadioDJ REST Server plugin address and password. |
 | `usb.json` | Whether the [USB connection](../getting-started/browser-usb.md#usb) is on (`Enabled`). Without the file, it's on only when an Android SDK `adb` is found. |
 | `platform-tools\` | Google's platform-tools (`adb`), when DroidDeck downloaded them for the USB connection. Safe to delete with DroidDeck closed; turning the USB connection on again downloads them. |
+| `plugins.json` | Experimental [plugins](api.md#plugins): whether the feature is on (off without the file) and which plugins are turned off. |
+| `Plugins\<id>.sdPlugin\` | Experimental: each installed plugin's files. The plugin writes here (its `logs\` folder). |
+| `PluginData\<id>.json` | Experimental: the plugin's settings (global and per button, with their [resources](../guide/plugins.md#resources)), which may hold account tokens, and which of [its profiles](../guide/plugins.md#bundled-profiles) were installed. Encrypted; not part of the backup. Deleted when the plugin is uninstalled. |
 | `scripts\` | [Scripts](../guide/actions.md#script) written in a button, saved as files to run (one per content). Safe to delete; they are recreated. |
 
 **`%LocalAppData%\DroidDeck.log`** — the log file.
@@ -45,7 +48,8 @@ Updates replace this folder; your data lives in the folders above and is kept.
     `apikey` and the integration files (`discord.json`, `obs.json`, `tuya.json`, `homeassistant.json`,
     `spotify.json`, `twitch.json`, `youtube.json`, `hue.json`, `mqtt.json`, `streamerbot.json`, `vmix.json`, `companion.json`, `mairlist.json`, `radiodj.json`,
     `vtubestudio.json`) are encrypted with Windows DPAPI and can only
-    be read by your Windows account on this PC. Files from older versions, saved in plain text, are
+    be read by your Windows account on this PC. The experimental `PluginData\*.json` files are
+    encrypted the same way. Files from older versions, saved in plain text, are
     encrypted automatically the first time they are read. To edit one by hand (e.g. a Tuya `ClientId`),
     save it as plain JSON; DroidDeck encrypts it again on the next start.
 

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.droiddeck.counter",
+  "Name": "DroidDeck Counter",
+  "Version": "1.0.0.0",
+  "Author": "DroidDeck",
+  "Description": "Test plugin for the DroidDeck plugin host.",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Nodejs": { "Version": "24" },
+  "ApplicationsToMonitor": { "windows": ["droiddeck-sample.exe"] },
+  "Actions": [
+    {
+      "UUID": "com.droiddeck.counter.increment",
+      "Name": "Counter",
+      "Icon": "imgs/action",
+      "PropertyInspectorPath": "ui/counter.html",
+      "Controllers": ["Keypad"],
+      "DisableAutomaticStates": true,
+      "States": [{ "Image": "imgs/even" }, { "Image": "imgs/odd" }]
+    },
+    {
+      "UUID": "com.droiddeck.counter.switch",
+      "Name": "Switch",
+      "Icon": "imgs/action",
+      "Controllers": ["Keypad"],
+      "States": [
+        { "Image": "imgs/even", "Title": "off", "TitleAlignment": "middle" },
+        { "Image": "imgs/odd", "Title": "on" }
+      ]
+    },
+    {
+      "UUID": "com.droiddeck.counter.dial",
+      "Name": "Level",
+      "Icon": "imgs/action",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "$B1",
+        "Icon": "imgs/even",
+        "TriggerDescription": {
+          "Rotate": "Level (10 steps while pressed)",
+          "Push": "Mute",
+          "Touch": "Change layout",
+          "LongTouch": "Reset"
+        }
+      },
+      "States": [{ "Image": "imgs/even" }]
+    }
+  ]
+}

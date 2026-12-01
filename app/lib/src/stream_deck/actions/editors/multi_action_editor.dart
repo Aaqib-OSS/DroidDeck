@@ -3,13 +3,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/plugins/plugin_models.dart';
+import 'package:droiddeck/src/plugins/plugin_step_editor.dart';
+import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 
 import 'package:droiddeck/src/stream_deck/actions/editors/action_editor.dart';
 import 'package:flutter/material.dart';
 
 /// Multi-ação: passos em sequência, cada um com uma espera antes.
 ///
-/// Passo no editor: {type: hotkey|launch_app|mute, param, delayMs, _k (chave estável)}.
+/// Passo no editor: {type: hotkey|launch_app|mute|plugin, param, delayMs, _k (chave
+/// estável)}. Um passo de plugin guarda os parâmetros em 'raw' (ver [PluginStepEditor]).
 /// No botão vira o JSON [{type, parameters, delayMs}] que o PC executa.
 class MultiActionEditor extends StatefulWidget {
   final ActionEditorArgs args;
@@ -24,12 +28,32 @@ class _MultiActionEditorState extends State<MultiActionEditor> {
   List<Map<String, dynamic>> _steps = [];
   int _seq = 0;
 
+  /// A lista de plugins do PC, pedida quando há (ou pode haver) um passo de plugin.
+  PluginOverview? _plugins;
+  bool _pluginsFailed = false;
+
   @override
   void initState() {
     super.initState();
     _steps = _decode(widget.args.initial['steps']);
+    if (_steps.any((s) => s['type'] == 'plugin')) _loadPlugins();
     WidgetsBinding.instance.addPostFrameCallback((_) => _emit());
   }
+
+  Future<void> _loadPlugins() async {
+    if (_pluginsFailed) setState(() => _pluginsFailed = false);
+    try {
+      final data = await Injector.get<DroidDeckClient>().getJson('/api/plugins');
+      if (mounted) setState(() => _plugins = PluginOverview.fromJson(data));
+    } catch (_) {
+      if (mounted) setState(() => _pluginsFailed = true);
+    }
+  }
+
+  /// Passos de plugin só no configurador do PC, e com os plugins ligados (aí o tipo está
+  /// no catálogo).
+  bool get _offersPlugins =>
+      !widget.args.remote && ActionCatalog.instance.find(pluginActionType) != null;
 
   void _emit() => widget.args.onChanged({'steps': _encode(_steps)});
 
@@ -50,7 +74,9 @@ class _MultiActionEditorState extends State<MultiActionEditor> {
         // intactos: só a espera e a condição mudam.
         String editorType = 'other';
         String param = '';
-        if (t == 'hotkey') {
+        if (t == pluginActionType) {
+          editorType = t;
+        } else if (t == 'hotkey') {
           editorType = t;
           param = p['keys']?.toString() ?? '';
         } else if (t == 'launch_app') {
@@ -88,6 +114,12 @@ class _MultiActionEditorState extends State<MultiActionEditor> {
         step = {
           'type': s['rawType'],
           'parameters': s['raw'],
+          'delayMs': delayMs,
+        };
+      } else if (type == pluginActionType) {
+        step = {
+          'type': pluginActionType,
+          'parameters': s['raw'] ?? <String, dynamic>{},
           'delayMs': delayMs,
         };
       } else if (type == 'mute') {
@@ -349,9 +381,25 @@ class _MultiActionEditorState extends State<MultiActionEditor> {
                                 value: 'mute',
                                 child: Text(tr('Mutar app')),
                               ),
+                              if (_offersPlugins || step['type'] == pluginActionType)
+                                DropdownMenuItem(
+                                  value: pluginActionType,
+                                  child: Text(tr('Plugin (experimental)')),
+                                ),
                             ],
-                            onChanged: (v) =>
-                                _update(() => step['type'] = v ?? 'hotkey'),
+                            onChanged: (v) {
+                              final type = v ?? 'hotkey';
+                              if (type == step['type']) return;
+                              _update(() {
+                                // O que era de plugin não vale para outro tipo, e vice-versa.
+                                if (type == pluginActionType || step['type'] == pluginActionType) {
+                                  step['param'] = '';
+                                  step['raw'] = <String, dynamic>{};
+                                }
+                                step['type'] = type;
+                              });
+                              if (type == pluginActionType && _plugins == null) _loadPlugins();
+                            },
                           ),
                         ),
                       IconButton(
@@ -363,7 +411,22 @@ class _MultiActionEditorState extends State<MultiActionEditor> {
                       ),
                     ],
                   ),
-                  if (step['type'] != 'other') ...[
+                  if (step['type'] == pluginActionType) ...[
+                    const SizedBox(height: 12),
+                    PluginStepEditor(
+                      key: ValueKey('plugin$k'),
+                      parameters: {
+                        for (final e in (step['raw'] as Map? ?? const {}).entries)
+                          '${e.key}': '${e.value}',
+                      },
+                      overview: _plugins,
+                      failed: _pluginsFailed,
+                      onRetry: _loadPlugins,
+                      saved: widget.args.savedSlot,
+                      onChanged: (v) =>
+                          _update(() => step['raw'] = Map<String, dynamic>.from(v)),
+                    ),
+                  ] else if (step['type'] != 'other') ...[
                     const SizedBox(height: 8),
                     TextFormField(
                       key: ValueKey('p$k'),

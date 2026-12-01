@@ -1,5 +1,12 @@
+import 'dart:async';
+
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/plugins/plugin_hold.dart';
+import 'package:droiddeck/src/plugins/plugin_key.dart';
+import 'package:droiddeck/src/plugins/plugin_look_store.dart';
+import 'package:droiddeck/src/plugins/plugin_models.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
 import '../buttons/button_look.dart';
@@ -13,9 +20,13 @@ class DeckGridButton extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
-  /// Tecla em modo "segurar" aperta no PC enquanto o dedo estiver no botão. Só no deck
-  /// em uso: no modo de edição e no configurador o toque seleciona o botão.
+  /// Tecla em modo "segurar" e botão de plugin apertam no PC enquanto o dedo estiver no
+  /// botão. Só no deck em uso: no modo de edição e no configurador o toque seleciona o botão.
   final bool liveKeys;
+
+  /// Quanto o dedo precisa ficar parado para um botão de plugin ser apertado: arrastar
+  /// para trocar de página não pode apertar a tecla no caminho.
+  static const pluginPressDelay = Duration(milliseconds: 80);
 
   const DeckGridButton({
     super.key,
@@ -49,6 +60,85 @@ class _DeckGridButtonState extends State<DeckGridButton> {
     return mode.isEmpty || mode == 'hold';
   }
 
+  // ---- Botão de plugin segurado ----
+
+  final _plugin = PluginHoldSender();
+
+  /// Esperando para ver se é um toque ou o começo de um arrasto.
+  Timer? _pluginArm;
+  Offset _pluginOrigin = Offset.zero;
+
+  /// O dedo atual está num botão de plugin (e não numa tecla comum).
+  bool _pluginPointer = false;
+
+  AppLifecycleListener? _lifecycle;
+
+  /// Botão de plugin que o PC sabe segurar. Lido no build, para acompanhar o PC.
+  bool _holdsPlugin(BuildContext context) {
+    if (!widget.liveKeys || !canHoldPlugin(widget.button)) return false;
+    final PluginLookStore store;
+    try {
+      store = Injector.get<SignalRService>().plugins;
+    } catch (_) {
+      return false;
+    }
+    final supported = store.holdSupported.watch(context);
+    final enabled = store.enabled.watch(context);
+    return supported && enabled == true;
+  }
+
+  void _pluginDown(PointerDownEvent e) {
+    if (_pointer != null || e.buttons & 1 == 0) return;
+    _pluginPointer = true;
+    _pluginOrigin = e.position;
+    setState(() => _pointer = e.pointer);
+    ThemeController.instance.tapFeedback();
+    final id = widget.button.id;
+    _pluginArm = Timer(DeckGridButton.pluginPressDelay, () {
+      _pluginArm = null;
+      _plugin.start(id);
+    });
+    // Ir para o fundo (ou a janela perder o foco) solta: o aviso de soltar pode não vir.
+    _lifecycle ??= AppLifecycleListener(onStateChange: (state) {
+      if (state != AppLifecycleState.resumed) _abortPlugin();
+    });
+  }
+
+  void _pluginMove(PointerMoveEvent e) {
+    // Arrastou antes de apertar: é o gesto de trocar de página.
+    if (_pointer == e.pointer && _pluginArm != null &&
+        (e.position - _pluginOrigin).distance > kTouchSlop) {
+      _abortPlugin();
+    }
+  }
+
+  void _pluginUp(PointerUpEvent e) {
+    if (_pointer != e.pointer) return;
+    // Toque mais curto que a espera: aperta e solta agora.
+    var sent = _plugin.active;
+    if (_pluginArm != null) {
+      _pluginArm!.cancel();
+      _pluginArm = null;
+      sent = _plugin.start(widget.button.id);
+    }
+    _plugin.stop();
+    _pluginPointer = false;
+    setState(() => _pointer = null);
+    // Sem o hub: vai como toque pelo caminho normal, que avisa se o PC não responder.
+    if (!sent) widget.onTap();
+  }
+
+  /// Solta sem contar como toque (arrasto, gesto cancelado, botão que saiu da tela).
+  void _abortPlugin({bool rebuild = true}) {
+    _pluginArm?.cancel();
+    _pluginArm = null;
+    _plugin.stop();
+    if (!_pluginPointer) return;
+    _pluginPointer = false;
+    _pointer = null;
+    if (rebuild && mounted) setState(() {});
+  }
+
   ButtonLook _makeLook() => ButtonLook(
         button: widget.button,
         onTap: _handleTap,
@@ -67,11 +157,21 @@ class _DeckGridButtonState extends State<DeckGridButton> {
     super.didUpdateWidget(old);
     _look = _makeLook();
     // Botão trocado (edição, perfil novo) com o dedo em cima: solta a tecla antiga.
-    if (old.button.id != widget.button.id || !_holdKey) _release(old.button.id);
+    if (_pluginPointer) {
+      if (old.button.id != widget.button.id ||
+          !widget.liveKeys ||
+          !canHoldPlugin(widget.button)) {
+        _abortPlugin(rebuild: false);
+      }
+    } else if (old.button.id != widget.button.id || !_holdKey) {
+      _release(old.button.id);
+    }
   }
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
+    _abortPlugin(rebuild: false);
     _release(widget.button.id);
     super.dispose();
   }
@@ -89,20 +189,30 @@ class _DeckGridButtonState extends State<DeckGridButton> {
       );
     }
     final renderer = rendererFor(widget.button.action?.type);
-    // O renderer lê os signals de estado dentro deste Watch.
-    final tile = Watch((_) => renderer.build(_look));
-    if (!_holdKey) return tile;
+    // O renderer lê os signals de estado dentro deste Watch. Botão de plugin (no toque,
+    // ou no estado ligado) tem a cara que o plugin manda.
+    final tile = Watch((_) {
+      final slot = pluginFaceSlot(widget.button, on: _look.toggledOn);
+      return slot == null
+          ? renderer.build(_look)
+          : PluginKeyFace(look: _look, slot: slot);
+    });
+    // Com o dedo em cima, o jeito de tratar o toque não muda no meio (a conexão que cai
+    // não pode fazer o soltar se perder).
+    final plugin = _pointer != null ? _pluginPointer : _holdsPlugin(context);
+    if (!plugin && !_holdKey) return tile;
 
     // Ponteiro cru em vez de toque: o reconhecedor de toque desiste aos 500 ms (o toque
     // longo vence) e soltava a seta no meio. O IgnorePointer tira os gestos do botão;
     // o afundar e a vibração ficam aqui.
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final down = _pointer != null;
-    return Listener(
+    final listener = Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: _press,
-      onPointerUp: (e) => _lift(e.pointer),
-      onPointerCancel: (e) => _lift(e.pointer),
+      onPointerDown: plugin ? _pluginDown : _press,
+      onPointerMove: plugin ? _pluginMove : null,
+      onPointerUp: plugin ? _pluginUp : (e) => _lift(e.pointer),
+      onPointerCancel: plugin ? (_) => _abortPlugin() : (e) => _lift(e.pointer),
       child: IgnorePointer(
         child: AnimatedScale(
           scale: down ? 0.93 : 1,
@@ -116,6 +226,8 @@ class _DeckGridButtonState extends State<DeckGridButton> {
         ),
       ),
     );
+    // O leitor de tela não segura: ativar vale como um toque.
+    return plugin ? Semantics(onTap: widget.onTap, child: listener) : listener;
   }
 
   void _press(PointerDownEvent e) {

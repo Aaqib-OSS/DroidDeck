@@ -54,20 +54,17 @@ namespace DroidDeck.Actions.Providers
             }
             if (steps == null) return;
 
-            foreach (var step in steps)
+            for (var index = 0; index < steps.Count; index++)
             {
-                if (string.IsNullOrWhiteSpace(step.Type)) continue;
+                var step = steps[index];
+                if (step == null || string.IsNullOrWhiteSpace(step.Type)) continue;
                 if (string.Equals(step.Type, Type, StringComparison.OrdinalIgnoreCase))
                     continue; // não aninha multi
                 if (step.DelayMs > 0)
                     await Task.Delay(step.DelayMs);
                 // "So se...": a condicao e olhada na hora do passo (depois da espera).
                 if (!_conditions.Evaluate(step.If)) continue;
-                await c.ExecuteAsync(new DeckAction
-                {
-                    Type = step.Type!,
-                    Parameters = step.Parameters ?? new Dictionary<string, string>()
-                });
+                await c.ExecuteStepAsync(step.ToAction(), index);
             }
         }
     }

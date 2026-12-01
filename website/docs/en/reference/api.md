@@ -27,7 +27,8 @@ out with the PC's network access, so they are protected even from clients that h
 - create a button with one of these actions, or change its parameters, through `POST profiles`.
   Moving, renaming, recolouring and deleting such buttons is allowed.
 
-A multi-action counts as privileged when any of its steps is. Refused requests return `403` with
+A multi-action counts as privileged when any of its steps is. [Plugin actions](#plugin-buttons) (experimental) run third-party code and
+follow the same rule. Refused requests return `403` with
 `{error}`.
 
 Connections from a phone over the [USB cable](../getting-started/browser-usb.md#usb) arrive on loopback
@@ -107,6 +108,7 @@ its parameters (`fields[].key`), allowed values (`options`) and when each field 
 | `timer` | `mode`: `countdown` (`durationMin`)·`stopwatch`·`pomodoro` (`workMin`, `breakMin`)·`counter` (`step`); `operation`: `toggle`·`reset`·`skip`·`increment`·`decrement`; `target`: `self` or the id of another timer button |
 | `windows` | `operation`: `setDefaultAudio` (`deviceKind`: `output`·`input`; `deviceId`; `altDeviceId` to toggle between two, or `none`)·`lock`·`sleep`·`displayOff` |
 | `steam` | `appId`: the numeric Steam app id (from `GET /api/steam/games`) |
+| `plugin` | Experimental, see [plugin buttons](#plugin-buttons): `plugin` (plugin id), `action` (action UUID). Privileged |
 
 `open_profile` and `back` exist only on the phone.
 
@@ -193,6 +195,207 @@ An automation is `{id, name, enabled, event, time, days, app, profileId, buttonI
 `startup`, or `tally_on` / `tally_off` (`target`, from the list at `GET /api/tally/targets`); `if` is an optional condition in the multi-action format. Since automations only press saved
 buttons, they follow the rules those buttons were created under.
 
+## Plugins (experimental): `/api/plugins` { #plugins }
+
+!!! warning "Experimental"
+    Running Stream Deck plugins is experimental and **off by default**. The API may change. There is
+    no promise that a given third-party plugin works, and DroidDeck is not connected to the Elgato
+    Marketplace: you install a `.streamDeckPlugin` file you already have. A plugin is a program that
+    runs on your PC with your Windows account's permissions, so only install plugins you trust.
+
+What's supported: Node.js and `.exe` plugins with key (`Keypad`) and [dial](#plugin-dials) (`Encoder`)
+actions. Not supported: legacy HTML plugins, deep links and protected (encrypted) packages. Node.js plugins use the
+Node.js installed on the PC (20 or newer, or what the manifest asks for if that's newer); DroidDeck
+doesn't download one. The host reports itself as Stream Deck 7.1.
+
+Everything that changes something, and the logs, only works **from the PC itself** (`403`
+otherwise, phones on USB included). While the feature is off, no plugin process or socket is opened.
+
+| Method | Path | PC only | Description |
+|---|---|---|---|
+| GET | `/api/plugins` | no | `{experimental: true, enabled, node: {found, version} or null (null while off), plugins: [Plugin]}`. |
+| PUT | `/api/plugins/settings` | yes | `{enabled}`: turns the feature on or off. Returns the same as `GET /api/plugins`. |
+| POST | `/api/plugins` | yes | Installs a `.streamDeckPlugin` (request body = the file, up to 100 MB; one `*.sdPlugin` folder inside). The same plugin UUID updates it and keeps its settings. Returns the `Plugin`; `400 {error}` says why it was refused (also while the feature is off). |
+| PUT | `/api/plugins/{id}` | yes | `{enabled}`: turns one plugin on or off. Off stops its process before answering. |
+| DELETE | `/api/plugins/{id}` | yes | Stops and uninstalls it, **deleting its stored settings**. Its buttons stay in the profiles. |
+| POST | `/api/plugins/{id}/restart` | yes | Restarts it and clears the failure count. |
+| POST | `/api/plugins/{id}/profiles` | yes | `{name}` (the manifest's `Profiles[].Name`): installs a [profile that comes with the plugin](../guide/plugins.md#bundled-profiles) and returns `{profileId}` (its first page). Already installed and complete, returns the same id. `404` without the plugin, `400 {error}` if the profile doesn't exist or can't be read. Refuses requests carrying `Forwarded` or `X-Forwarded-For`. Sends `ReceiveDeckUpdate`. |
+| GET | `/api/plugins/{id}/logs` | yes | `{lines, pluginLog}`: recent lines from DroidDeck, the process output and the plugin's `logMessage`; and the end of the newest `logs/*.log` file the plugin writes (the official SDK reports startup errors only there). |
+| POST | `/api/plugins/inspector` | yes | `{buttonId, slot, plugin, action}`: opens the [settings screen](#plugin-inspector) of a **saved** button. Returns `{id, url}`. `404` if the saved button doesn't have that plugin action on that slot, `400` if it can't be opened, `429` with too many open. |
+| GET | `/api/plugins/inspector/{id}` | yes | `200` while the session is open, `404` after it ended. |
+| DELETE | `/api/plugins/inspector/{id}` | yes | Closes the session. |
+| GET | `/api/plugins/options/plugins` | no | `[{value, label}]` for the button editor. |
+| GET | `/api/plugins/options/actions?plugin={id}` | no | `[{value, label}]`: the plugin's actions a button can use. |
+
+A `Plugin` is `{id, name, version, author, description, runtime: "node" or "native", requiredNode,
+enabled, status, error, buttons, icon, actions, profiles}`. `status` is `disabled`, `stopped` (no button uses
+it, or it is waiting to restart), `starting`, `running`, `failed` (gave up; `error` says why) or
+`unsupported` (it can't be loaded). `error` follows `Accept-Language`. Each action is
+`{id, name, tooltip, icon, controllers, supported, hasPropertyInspector, listed, states,
+supportedInMultiActions, stateNames, dial}`; `supported` is about keys (false for dial-only actions)
+and `dial` about dials. Icons are data URIs.
+`profiles` is `[{name, installed, requested}]` (`requested`: the plugin asked for the profile while it
+wasn't installed).
+
+### Plugin buttons { #plugin-buttons }
+
+A button uses a plugin action like any other type:
+
+```json
+{ "type": "plugin", "parameters": { "plugin": "com.example.counter", "action": "com.example.counter.increment" } }
+```
+
+- It is a [privileged action](#privileged-actions): other devices can press, move and copy a saved
+  button, but can't create one or change which plugin or action it runs.
+- It only runs from a saved button: through `press` (automations included), through `HoldPlugin` on
+  the hub, or as a step of the multi-action saved on it. It does **not** run through `execute`.
+- Every button + gesture is its own plugin instance, with its own settings. `press` sends `keyDown`
+  immediately followed by `keyUp`, for every gesture; to hold, see [below](#plugin-hold).
+- In a **multi-action step**, the parameters are `plugin`, `action`, `instance` (the step id, up to 40
+  `A-Z a-z 0-9 _ -` characters: it keeps identical steps' settings apart; without it, the order among
+  identical ones is used) and, for multi-state actions, `state`. The instance gets
+  `isInMultiAction: true` with no `coordinates`, and `keyDown`/`keyUp` carry `userDesiredState` when the
+  action has more than one state (0 if `state` is missing). Actions with
+  `SupportedInMultiActions: false` are skipped. In the `inspector` endpoint, a step's `slot` is
+  `{gesture}:i-{instance}`, for example `tap:i-abc123`.
+- A plugin only runs while some saved button uses it. While it runs, **all** its saved buttons count
+  as visible, in every profile, whether or not a phone is showing them. `coordinates` are the
+  button's row and column in its profile, so two profiles can report the same coordinates. There is
+  a single virtual device, with the phone's grid size.
+- After a crash it is restarted with growing delays (1 to 16 s) and gives up after the sixth failure
+  in a row.
+- `openUrl` opens the address **on the PC**, only `http` and `https`, at most one every 2 s, 5 per
+  minute per plugin and 10 per minute in total.
+
+**Settings** (per button and per plugin) can hold account tokens. They are stored only on the PC,
+encrypted, and are never part of a profile: they aren't sent to phones, and **backups and share links
+don't include them** (those only carry the plugin and action ids). Copying a button with
+`buttons/copy` copies its settings on the PC; moving it keeps them. The settings of a deleted button
+are kept for 30 days, so restoring a backup on the same PC brings them back. A profile restored on
+another PC starts with empty settings.
+
+### Holding { #plugin-hold }
+
+SignalR hub methods, all taking just the button id (the action is always the one in the saved
+profile):
+
+| Method | What it does |
+|---|---|
+| `HoldPlugin(buttonId)` | `keyDown` now. On a two-state button it toggles the state and picks the action, like `press`. |
+| `KeepPlugin(buttonId)` | "Still holding": send it every 3 s. Without it for 10 s, the PC releases. |
+| `ReleasePlugin(buttonId)` | `keyUp`, once the last client holding it lets go. |
+
+Only use them if `ReceivePluginState` carries `hold: true` (an older PC doesn't have these methods: use
+`press`), and only hold a button where everything the tap runs is a plugin action and that has no long
+press or double tap. If the saved button doesn't fit the rule, `HoldPlugin` counts as a regular
+`press`. A dropped connection releases whatever it was holding, and a press lasts at most 10 minutes.
+The other rules are in the [guide](../guide/plugins.md#hold).
+
+### Dials { #plugin-dials }
+
+A button is a dial when its **tap** action has `"controller": "Encoder"` in its parameters (part of
+the action, so [privileged](#privileged-actions) like the rest of it). `longPressAction`,
+`doubleTapAction`, `toggle` and multi-action steps don't apply. `press` sends `dialDown` followed by
+`dialUp`. To use it as a dial, only when `ReceivePluginState` carries `dials: true`:
+
+| Hub method | What it does |
+|---|---|
+| `HoldPlugin(buttonId)` / `KeepPlugin` / `ReleasePlugin` | `dialDown` and `dialUp`, with the [holding](#plugin-hold) rules. |
+| `RotatePlugin(buttonId, ticks)` | `dialRotate`. Positive is clockwise; clamped to ±24 per call. `pressed` is decided by the PC. |
+| `TouchPlugin(buttonId, x, y, hold)` | `touchTap` at `tapPos` (`x` 0 to 199, `y` 0 to 99, clamped). |
+
+Each connection may send about 40 `RotatePlugin` + `TouchPlugin` a second (bursts of 60); the rest is
+dropped. Add up turns on the client and send about 20 times a second.
+
+In the `Look` of a dial there is also `dial` (only while the plugin runs):
+`{items, background, triggers}`. `items` are drawn bottom to top on a 200 × 100 canvas; each one is
+`{key, type, x, y, width, height, zOrder, opacity, background}` plus, for `text`:
+`{text, color, alignment, fontSize, fontWeight, overflow}`; for `pixmap`: `{image}` (data URI or
+null); for `bar` and `gbar`: `{value, min, max, subtype, borderWidth, barHeight, barBackground,
+barFill, barBorder}`. Colours are `#rrggbb`, `transparent` or a gradient `0:#rrggbb,1:#rrggbb`; null
+means the default. `background` is an image behind the items. `triggers` is
+`{rotate, push, touch, longTouch}` (each may be null) or null. `title` and `image` of the `Look` still
+come filled in (the dial's title and icon), for clients that don't draw dials. In `actions`, `dial`
+says whether an action can be placed on a dial; the field options endpoint only lists key actions.
+
+### Property Inspector { #plugin-inspector }
+
+An action's settings screen (HTML from the plugin: the action's `PropertyInspectorPath`, or the
+plugin's) is untrusted third-party code. It is **not** served by the API's origin. A second server
+listens only on `127.0.0.1`, on a port chosen by Windows (never 4787), and only after the first
+session is opened. The routes above also refuse requests carrying `Forwarded` or `X-Forwarded-For`.
+
+- A **session** is for one saved button + gesture. `url` contains its 256-bit secret
+  (`http://127.0.0.1:{port}/pi/{secret}/{path}`). It ends when its WebSocket closes, if nobody
+  connects within 30 s, on `DELETE`, and when the plugin is disabled, updated, uninstalled,
+  restarted or stops, the feature is turned off, or the button is removed or changes plugin or
+  action. At most 8 are open; opening the same button again replaces its session.
+- **Files** come only from that plugin's folder, only under the secret path, only these extensions:
+  `html htm css js mjs png jpg jpeg gif webp svg ico woff woff2 ttf otf`; nothing under a `logs`
+  folder, no listings, no links or junctions. The `Host` header must be exactly `127.0.0.1:{port}`.
+- **Translations** are the only `.json` served: `en de es fr ja ko zh_CN zh_TW` + `.json`, only in
+  the plugin's root, up to 1 MB. The response is not the file: it is
+  `{"Localization": {...}}`, rebuilt from the file's `Localization` object, keeping only strings and
+  nested objects. Without that object, `404`.
+- Responses carry `nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`,
+  `Access-Control-Allow-Origin: null` (modules and fonts need it) and a CSP with
+  `sandbox allow-scripts allow-forms`, so the page has an opaque origin even when opened directly;
+  `default-src 'none'`; scripts, styles, images, fonts and media only from the session's own path
+  (plus inline scripts and styles, and `data:`); `connect-src` only this server's WebSocket and the
+  session's own path (`fetch` / `XMLHttpRequest` under the file rules above);
+  `form-action 'none'`; and `frame-ancestors` only `http://localhost` and `http://127.0.0.1` on the
+  configurator's port.
+- Before any script of the page (right after the doctype), DroidDeck inserts a fixed script,
+  `~droiddeck/shim.js`, with no secret in it. It puts in-memory stand-ins for `localStorage` and
+  `sessionStorage` (nothing is persisted) and an inert `document.cookie`, and turns `window.open` and
+  clicks on `http`/`https` links into the screen's own `openUrl` message, sent on the registered
+  WebSocket (`window.open` returns `null`; a click the page cancels with `preventDefault` on the
+  element or document is left alone). It adds no permission to the sandbox and no command to the
+  server. It also rewrites a `new WebSocket("ws://localhost:{port}")` for this server's port to
+  `127.0.0.1`: the CSP, the accepted `Host` and the listening address don't change (allowing
+  `localhost` would let the browser try `[::1]`, where DroidDeck doesn't listen).
+- DroidDeck also appends a small script to the entry page that calls
+  `connectElgatoStreamDeckSocket(port, uuid, "registerPropertyInspector", info, actionInfo)` after
+  the page loads. `uuid` is the session secret. The WebSocket is `ws://127.0.0.1:{port}` with
+  `Origin: null`; the first message, within 5 s, must be the registration. One connection per
+  session. Messages over 320 KB close it; above 50 per second (bursts of 200) reading slows down.
+- Accepted from the screen: `getSettings`, `setSettings` (64 KB), `getGlobalSettings`,
+  `setGlobalSettings` (256 KB), `sendToPlugin` (256 KB), `openUrl` (same rules as for plugins),
+  `logMessage`, `getResources` and `setResources` (texts stored with the button, within the
+  [limits](../guide/plugins.md#resources); no file is read). Anything else is ignored, and so
+  are `context` and `action`: every message applies to the session's own button and plugin.
+- The screen receives `didReceiveSettings`, `didReceiveGlobalSettings`, `didReceiveResources` and
+  `sendToPropertyInspector`. The plugin receives `propertyInspectorDidAppear`,
+  `propertyInspectorDidDisappear`, `sendToPlugin`, and `didReceiveSettings` /
+  `didReceiveGlobalSettings` (without `id`) for changes made in the screen.
+- The configurator shows it in an `<iframe sandbox="allow-scripts allow-forms">`, doesn't listen to
+  `postMessage` from it, and closes it if the frame loads a second page. What the screen can't do is
+  listed in the [guide](../guide/plugins.md#settings-screen-limits).
+
+### Live look { #plugin-look }
+
+The title, image and state a plugin gives its keys are never saved in the profile. They arrive over
+SignalR (and `GET /api/actions/state/plugin` returns the same as `ReceivePluginState`):
+
+| Event | Payload |
+|---|---|
+| `ReceivePluginState` | `{enabled, hold, dials, buttons: {buttonId: {slot: Look}}}` (`hold: true`: the PC accepts [holding](#plugin-hold); `dials: true`: it has [dials](#plugin-dials)): the whole state, on connect and when the feature is turned on or off. |
+| `ReceivePluginLook` | `{buttonId, slot, look}`: one key changed. `look: null` removes it. |
+| `ReceivePluginFeedback` | `{buttonId, slot, kind}`: `ok` or `alert`, to flash briefly. Not part of the state. |
+
+`slot` is `tap`, `longPress`, `doubleTap` or `active` (the on-state action of a two-state button). A
+`Look` is `{plugin, action, title, image, state, showTitle, titleAlignment, titleColor, fontSize,
+status, dial}` (`dial`: see [dials](#plugin-dials)):
+
+- Show the face of the `tap` slot (of `active` while a two-state button is on, if it has one).
+- `title` is the plugin's title or the manifest's default, or `null`. If the user gave the button a
+  label, show the label instead. `showTitle: false` hides the plugin's title.
+- `image` is a data URI or `null`: a PNG of at most 144 × 144, a small WEBP, or a sanitised SVG (up
+  to 128 KB). Treat it as untrusted content.
+- `status` is `running`, `starting`, `stopped`, `failed` or `unavailable` (not installed, turned
+  off, or an action that can't run here). When it isn't `running`, the look is the manifest's default.
+- Each key is sent at most about 5 times a second; intermediate frames of an animation are dropped.
+
 ## Action types: `/api/actions` { #action-types-apiactions }
 
 | Method | Path | Description |
@@ -275,6 +478,8 @@ errors). The starting language comes from `?lang=pt|en|es` or, without it, from 
 | `ReceiveButtonToggles` | `{buttonId: true}`: two-state buttons that are on |
 | `ReceiveInfoState` | `{buttonId: {text, sub, code, isDay, error}}`: weather, command and URL buttons |
 | `ReceiveNowPlaying` | `{title, artist, playing, thumbnailBase64}` |
+| `ReceivePluginState`, `ReceivePluginLook`, `ReceivePluginFeedback` | Experimental, see [plugin live look](#plugin-look) |
+| `ReceivePluginProfile` | Experimental: `{plugin, profileId}`. A plugin asked to open one of [its profiles](../guide/plugins.md#bundled-profiles); a null `profileId` = go back to what was open, only if the last switch came from that plugin |
 | `ReceiveHomeAssistantState` | `{connected, entities: {id: {state, name, unit, brightness, color}}}`: entities used by buttons |
 | `ReceiveSpotifyState` | `{connected, account, playing, track, artist, liked, shuffle, repeat, volume, device, coverBase64}` |
 | `ReceiveTwitchState`, `ReceiveYouTubeState` | `{connected, account, live, viewers, title}` |

@@ -274,11 +274,11 @@ namespace DroidDeck.Tests
     }
 
     [Collection("Themes")]
-    public class ThemeEndpointTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class ThemeEndpointTests : IClassFixture<ServerFactory>
     {
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public ThemeEndpointTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public ThemeEndpointTests(ServerFactory factory) => _factory = factory;
 
         private HttpClient Client(string language = "pt-BR")
         {

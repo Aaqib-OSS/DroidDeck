@@ -551,11 +551,11 @@ namespace DroidDeck.Tests
         }
     }
 
-    public class IconPackEndpointTests : IClassFixture<WebApplicationFactory<DroidDeck.Program>>
+    public class IconPackEndpointTests : IClassFixture<ServerFactory>
     {
         private readonly WebApplicationFactory<DroidDeck.Program> _factory;
 
-        public IconPackEndpointTests(WebApplicationFactory<DroidDeck.Program> factory) => _factory = factory;
+        public IconPackEndpointTests(ServerFactory factory) => _factory = factory;
 
         private HttpClient Client(string language = "pt-BR")
         {

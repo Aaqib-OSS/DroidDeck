@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Counter settings</title>
+  <link rel="stylesheet" href="counter.css">
+</head>
+<body>
+  <header>
+    <img src="../imgs/plugin.svg" alt="" width="24" height="24">
+    <strong>Counter</strong>
+    <span id="connection">connecting</span>
+  </header>
+
+  <label for="step">Add per press (this button)</label>
+  <input id="step" type="number" min="1" max="100" value="1">
+  <p>Current count: <output id="count">?</output></p>
+
+  <label for="note">Note (shared by all buttons of this plugin)</label>
+  <input id="note" type="text" maxlength="100" autocomplete="off">
+  <p>Total presses: <output id="presses">?</output></p>
+
+  <button id="ask" type="button">Ask the plugin</button>
+  <button id="reset" type="button">Reset count</button>
+  <p id="reply" aria-live="polite"></p>
+
+  <script src="counter.js"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/plugins/plugin_inspector_dialog.dart';
+import 'package:droiddeck/src/plugins/plugin_models.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_picker.dart';
 import 'package:flutter/material.dart';
@@ -59,7 +61,21 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
   /// Ações que refletem um estado ligado/desligado (e portanto têm "cor de ativo").
   bool get _isStatefulAction => _catalog.find(_tap?.type)?.stateful ?? false;
 
-  bool get _showsActive => _isStatefulAction || _twoState.toggle;
+  bool get _showsActive => !_isDial && (_isStatefulAction || _twoState.toggle);
+
+  /// O toque é um dial de plugin: os outros gestos, os dois estados e a informação no
+  /// botão não se aplicam.
+  bool get _isDial => isPluginAction(_tap) && isDialAction(_tap);
+
+  void _setTap(DeckAction? action) => setState(() {
+        final was = _isDial;
+        _tap = action;
+        // Um dial novo precisa de espaço para a tela e os controles.
+        if (_isDial && !was && _columnSpan == 1 && _rowSpan == 1) {
+          _columnSpan = 2;
+          _rowSpan = 2;
+        }
+      });
 
   /// No navegador o painel roda no configurador (localhost); fora dele, no celular.
   bool get _remote => !WebMode.configurator;
@@ -95,13 +111,14 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
       activeColor: _showsActive ? colorToHex(_activeColor) : null,
       iconName: _icon,
       iconBase64: _iconBase64,
-      dynamicType: _infoType,
-      dynamicParameters: hasInfo && _infoParams.isNotEmpty ? Map.of(_infoParams) : null,
+      dynamicType: _isDial ? null : _infoType,
+      dynamicParameters:
+          !_isDial && hasInfo && _infoParams.isNotEmpty ? Map.of(_infoParams) : null,
       action: _tap,
-      longPressAction: _longPress,
-      doubleTapAction: _doubleTap,
-      toggle: _twoState.toggle,
-      activeAction: _twoState.toggle ? _twoState.activeAction : null,
+      longPressAction: _isDial ? null : _longPress,
+      doubleTapAction: _isDial ? null : _doubleTap,
+      toggle: !_isDial && _twoState.toggle,
+      activeAction: !_isDial && _twoState.toggle ? _twoState.activeAction : null,
       activeLabel: _showsActive && activeLabel.isNotEmpty ? activeLabel : null,
       activeIconName: _showsActive ? _twoState.activeIcon : null,
       activeIconBase64: _showsActive ? _twoState.activeIconBase64 : null,
@@ -164,8 +181,17 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
     if (image != null && mounted) _suggestIcon(image);
   }
 
-  ActionPicker _picker(String label, DeckAction? initial, ValueChanged<DeckAction?> onChanged) =>
+  /// [slot]: o gesto ('tap', 'longPress', 'doubleTap' ou 'active').
+  ActionPicker _picker(
+          String slot, String label, DeckAction? initial, ValueChanged<DeckAction?> onChanged) =>
       ActionPicker(
+        savedPlugin: SavedPluginAction.of(widget.button.id, slot, _saved(slot)),
+        savedSlot: SavedSlot(
+          buttonId: widget.button.id,
+          slot: slot,
+          action: _saved(slot),
+          holdable: slot == 'tap' && canHoldPlugin(widget.button),
+        ),
         label: label,
         initial: initial,
         onChanged: onChanged,
@@ -174,6 +200,14 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
         suggestLabel: _suggestLabel,
         suggestIcon: _suggestIcon,
       );
+
+  /// A ação salva (não a do formulário) de um gesto.
+  DeckAction? _saved(String slot) => switch (slot) {
+        'longPress' => widget.button.longPressAction,
+        'doubleTap' => widget.button.doubleTapAction,
+        'active' => widget.button.toggle ? widget.button.activeAction : null,
+        _ => widget.button.action,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -201,27 +235,30 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _picker(tr('Ação'), _tap, (a) => setState(() => _tap = a)),
-                  const SizedBox(height: 16),
-                  _buildGestures(),
-                  const SizedBox(height: 12),
-                  TwoStateSection(
-                    value: _twoState,
-                    statefulAction: _isStatefulAction,
-                    actionPicker: _picker,
-                    onChanged: (v) => setState(() => _twoState = v),
-                  ),
-                  const SizedBox(height: 12),
-                  InfoSection(
-                    type: _infoType,
-                    params: _infoParams,
-                    savedType: widget.button.dynamicType,
-                    remote: _remote,
-                    onChanged: (type, params) => setState(() {
-                      _infoType = type;
-                      _infoParams = params;
-                    }),
-                  ),
+                  _picker('tap', tr('Ação'), _tap, _setTap),
+                  if (!_isDial) ...[
+                    const SizedBox(height: 16),
+                    _buildGestures(),
+                    const SizedBox(height: 12),
+                    TwoStateSection(
+                      value: _twoState,
+                      statefulAction: _isStatefulAction,
+                      actionPicker: (label, initial, onChanged) =>
+                          _picker('active', label, initial, onChanged),
+                      onChanged: (v) => setState(() => _twoState = v),
+                    ),
+                    const SizedBox(height: 12),
+                    InfoSection(
+                      type: _infoType,
+                      params: _infoParams,
+                      savedType: widget.button.dynamicType,
+                      remote: _remote,
+                      onChanged: (type, params) => setState(() {
+                        _infoType = type;
+                        _infoParams = params;
+                      }),
+                    ),
+                  ],
                   const SizedBox(height: 32),
                   ..._buildLook(),
                   const SizedBox(height: 24),
@@ -238,7 +275,7 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
   /// Toque longo e toque duplo, recolhidos quando não usados.
   Widget _buildGestures() {
     final used = _longPress != null || _doubleTap != null;
-    String title(DeckAction a) => _catalog.find(a.type)?.title ?? a.type;
+    String title(DeckAction a) => _catalog.titleOf(a.type);
     return Card(
       margin: EdgeInsets.zero,
       child: ExpansionTile(
@@ -266,9 +303,11 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
             style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
-          _picker(tr('Toque longo'), _longPress, (a) => setState(() => _longPress = a)),
+          _picker('longPress', tr('Toque longo'), _longPress,
+              (a) => setState(() => _longPress = a)),
           const SizedBox(height: 20),
-          _picker(tr('Toque duplo'), _doubleTap, (a) => setState(() => _doubleTap = a)),
+          _picker('doubleTap', tr('Toque duplo'), _doubleTap,
+              (a) => setState(() => _doubleTap = a)),
         ],
       ),
     );

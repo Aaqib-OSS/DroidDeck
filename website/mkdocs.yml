@@ -59,6 +59,7 @@ nav:
       - Automations: guide/automations.md
       - Import & share: guide/import-share.md
       - Appearance: guide/appearance.md
+      - Plugins (experimental): guide/plugins.md
       - Troubleshooting: troubleshooting.md
   - Integrations:
       - Streaming:
@@ -129,6 +130,7 @@ plugins:
             Home: Início
             Monitors & info: Monitores e informação
             Appearance: Aparência
+            Plugins (experimental): Plugins (experimental)
             Profiles: Perfis
             Mixer & media: Mixer e mídia
             Smart home (Tuya): Casa inteligente (Tuya)

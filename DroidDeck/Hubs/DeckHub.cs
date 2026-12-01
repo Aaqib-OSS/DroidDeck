@@ -127,6 +127,51 @@ namespace DroidDeck.Hubs
                 MicHold?.Up(Context.ConnectionId, parameter);
         }
 
+        /// <summary>
+        /// Botao de plugin segurado: o plugin recebe keyDown agora e keyUp no
+        /// <see cref="ReleasePlugin"/>. Vem o id do botao: a acao e a do perfil salvo, como no
+        /// /press. Um botao com toque longo ou duplo e apertado uma vez, sem segurar.
+        /// </summary>
+        public void HoldPlugin(string buttonId) => PluginHold?.Down(Context.ConnectionId, buttonId);
+
+        /// <summary>O app avisa que o dedo continua na tecla; sem isso o PC a solta no prazo.</summary>
+        public void KeepPlugin(string buttonId) => PluginHold?.Keep(Context.ConnectionId, buttonId);
+
+        public void ReleasePlugin(string buttonId) => PluginHold?.Up(Context.ConnectionId, buttonId);
+
+        /// <summary>
+        /// Dial de um plugin girado (ticks positivos no sentido horario). Apertar o dial e o
+        /// <see cref="HoldPlugin"/> e o <see cref="ReleasePlugin"/>. Vem o id do botao: a acao
+        /// e a do perfil salvo.
+        /// </summary>
+        public void RotatePlugin(string buttonId, int ticks)
+        {
+            if (AllowDialInput()) Plugins?.Rotate(buttonId, ticks);
+        }
+
+        /// <summary>Toque na tela do dial, na posicao (0 a 200, 0 a 100); hold = toque demorado.</summary>
+        public void TouchPlugin(string buttonId, int x, int y, bool hold)
+        {
+            if (AllowDialInput()) Plugins?.Touch(buttonId, x, y, hold);
+        }
+
+        private const string DialGateKey = "dialGate";
+
+        // O app manda no maximo uns 20 por segundo: o resto de uma conexao que dispara sem
+        // parar e descartado antes de custar qualquer coisa ao PC.
+        private bool AllowDialInput()
+        {
+            if (!Context.Items.TryGetValue(DialGateKey, out var value) || value is not Lib.RateGate gate)
+                Context.Items[DialGateKey] = gate = new Lib.RateGate(perSecond: 40, burst: 60);
+            return gate.TryTake();
+        }
+
+        private Plugins.PluginManager? Plugins =>
+            _services.GetService(typeof(Plugins.PluginManager)) as Plugins.PluginManager;
+
+        private Plugins.PluginHoldService? PluginHold =>
+            _services.GetService(typeof(Plugins.PluginHoldService)) as Plugins.PluginHoldService;
+
         private Integrations.MicHoldService? MicHold =>
             _services.GetService(typeof(Integrations.MicHoldService)) as Integrations.MicHoldService;
 
@@ -175,6 +220,7 @@ namespace DroidDeck.Hubs
             // Celular que caiu com o dedo numa tecla: solta so as dele.
             Lib.Input.HeldKeys.Shared.ReleaseOwner(Context.ConnectionId);
             MicHold?.ReleaseOwner(Context.ConnectionId);
+            PluginHold?.ReleaseOwner(Context.ConnectionId);
             Companion?.ReleaseOwner(Context.ConnectionId);
             Interlocked.Decrement(ref _connectedCount);
             await base.OnDisconnectedAsync(exception);

@@ -228,7 +228,7 @@ namespace DroidDeck.Services
             return app.EndsWith(".exe") ? app[..^4] : app;
         }
 
-        private static HashSet<string> DefaultRunningProcesses()
+        internal static HashSet<string> DefaultRunningProcesses()
         {
             var set = new HashSet<string>();
             foreach (var p in Process.GetProcesses())

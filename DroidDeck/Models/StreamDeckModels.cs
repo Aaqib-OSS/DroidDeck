@@ -90,6 +90,22 @@ namespace DroidDeck.Models
 
         /// <summary>Condicao para o passo rodar (null = sempre). Ver Services/Conditions.cs.</summary>
         public StepCondition? If { get; set; }
+
+        private static readonly System.Text.Json.JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+
+        /// <summary>Os passos guardados numa multi-acao; null sem passos ou com JSON ilegivel.</summary>
+        public static List<MultiStep?>? Parse(DeckAction multi)
+        {
+            if (multi.Parameters == null || !multi.Parameters.TryGetValue("steps", out var json)
+                || string.IsNullOrWhiteSpace(json))
+                return null;
+            try { return System.Text.Json.JsonSerializer.Deserialize<List<MultiStep?>>(json, Json); }
+            catch (System.Text.Json.JsonException) { return null; }
+        }
+
+        /// <summary>A acao que o passo executa.</summary>
+        public DeckAction ToAction() =>
+            new() { Type = Type ?? "", Parameters = Parameters ?? new Dictionary<string, string>() };
     }
 
     /// <summary>

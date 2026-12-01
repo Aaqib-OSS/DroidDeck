@@ -1,4 +1,5 @@
 import 'package:droiddeck/src/config/pc_switcher.dart';
+import 'package:droiddeck/src/plugins/plugin_profile_switch.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
 import 'package:droiddeck/src/stream_deck/layout/desktop_layout.dart';
 import 'package:droiddeck/src/studio/companion_surface_page.dart';
@@ -60,6 +61,8 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
   /// Último aviso de troca automática já aplicado ('' = nenhum ainda).
   String? _appliedAuto = '';
   void Function()? _autoProfileCleanup;
+  final _pluginSwitch = PluginProfileSwitch();
+  void Function()? _pluginSwitchCleanup;
   void Function()? _reconnectCleanup;
   void Function()? _pageSyncCleanup;
 
@@ -109,6 +112,17 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
       untracked(() {
         if (_applyAutoProfile(id)) _appliedAuto = id;
       });
+    });
+
+    // switchToProfile de um plugin. Só os avisos que chegam com o deck aberto: um antigo
+    // não puxa a tela quando ela volta.
+    var lastSwitch = signalR.pluginProfile.value;
+    _pluginSwitchCleanup = effect(() {
+      final event = signalR.pluginProfile.value;
+      if (identical(event, lastSwitch)) return;
+      lastSwitch = event;
+      if (WebMode.configurator) return;
+      untracked(() => _applyPluginProfile(event));
     });
 
     // Reconectou (PC reiniciado, Wi-Fi voltou): o deck pode ter mudado enquanto a
@@ -170,8 +184,29 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     return true;
   }
 
+  void _applyPluginProfile(Map<String, dynamic> event) {
+    final list = controller.profiles.value;
+    final id = _pluginSwitch.apply(
+      plugin: '${event['plugin'] ?? ''}',
+      profileId: event['profileId'] as String?,
+      // Dentro de uma pasta, o lugar para onde voltar é o perfil que a abriu.
+      current: (_rootProfile ?? controller.currentProfile.value)?.id,
+      exists: (id) => list.any((p) => p.id == id),
+    );
+    final target = list.where((p) => p.id == id).firstOrNull;
+    if (target == null) return;
+    // A troca pelo app em foco não desfaz o que o plugin acabou de mostrar.
+    _profileBeforeAuto = null;
+    setState(() {
+      _navStack.clear();
+      _rootProfile = null;
+    });
+    controller.currentProfile.value = target;
+  }
+
   @override
   void dispose() {
+    _pluginSwitchCleanup?.call();
     _pageSyncCleanup?.call();
     _autoProfileCleanup?.call();
     _reconnectCleanup?.call();
@@ -726,7 +761,10 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
                           controller.rememberProfile(profiles[index].id);
                         }
                         // Mudou de página na mão: a troca automática não volta mais pra cá.
-                        if (!_jumping) _profileBeforeAuto = null;
+                        if (!_jumping) {
+                          _profileBeforeAuto = null;
+                          _pluginSwitch.reset();
+                        }
                       }
                     },
                     itemBuilder: (context, pageIndex) {

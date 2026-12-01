@@ -7,6 +7,9 @@ que acontece **antes** de ele rodar (**Esperar antes (ms)**). O editor oferece t
 - **Abrir app**: um caminho, como na ação [Abrir programa](actions.md#launch-app);
 - **Mutar app**: alterna o mudo de um processo.
 
+Com os [plugins](plugins.md#multi-actions) (experimentais) ligados, o configurador do PC também
+oferece o passo **Plugin (experimental)**.
+
 Exemplo, "Iniciar reunião": abrir o app de reunião, esperar 3000 ms, enviar `^+m`.
 
 Passos de outros tipos (Discord, OBS, scripts..., vindos de uma

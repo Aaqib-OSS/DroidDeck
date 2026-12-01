@@ -29,7 +29,7 @@ namespace DroidDeck.Tests
             public readonly HashSet<string> Literals = new(StringComparer.Ordinal);
 
             private static readonly HashSet<string> Calls = new() { "L.T", "L.Ui", "L.TOrNull" };
-            private static readonly HashSet<string> Creations = new() { "L.Text", "LocalizedException" };
+            private static readonly HashSet<string> Creations = new() { "L.Text", "LocalizedException", "PluginManifestException" };
 
             public static Source Load()
             {

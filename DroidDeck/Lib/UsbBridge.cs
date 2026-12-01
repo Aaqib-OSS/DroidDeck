@@ -211,12 +211,16 @@ namespace DroidDeck.Lib
         /// A conexao loopback que chegou na porta do servidor vem do adb (um celular pelo
         /// USB)? Procura na tabela TCP do Windows o processo dono da ponta do cliente.
         /// </summary>
-        public static bool IsForwarded(IPAddress? remoteIp, int remotePort)
+        public static bool IsForwarded(IPAddress? remoteIp, int remotePort) =>
+            IsForwarded(remoteIp, remotePort, PairingInfo.Port);
+
+        /// <summary>O mesmo, para outro servidor do PC escutando em <paramref name="serverPort"/>.</summary>
+        public static bool IsForwarded(IPAddress? remoteIp, int remotePort, int serverPort)
         {
             if (remoteIp == null || !OperatingSystem.IsWindows()) return false;
             if (remoteIp.IsIPv4MappedToIPv6) remoteIp = remoteIp.MapToIPv4();
             if (!IPAddress.IsLoopback(remoteIp)) return false;
-            var pid = OwnerOfLoopbackClient(remotePort, PairingInfo.Port);
+            var pid = OwnerOfLoopbackClient(remotePort, serverPort);
             if (pid is not int id) return false;
             try
             {
